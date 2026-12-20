@@ -28,8 +28,8 @@ enum DockQuitPolicy {
 }
 
 /// Resolves a screen point over the Dock to the one running app whose Dock tile
-/// it is, using Accessibility. Folders, minimized windows, and the Trash are
-/// skipped because they do not have the application Dock item subrole.
+/// it is, using Accessibility. Folders, minimized windows, the Trash, and
+/// Finder itself are skipped because they are not ordinary quittable apps.
 final class DockQuitter {
     private let systemWide = AXUIElementCreateSystemWide()
 
@@ -62,11 +62,19 @@ final class DockQuitter {
         }
 
         guard let tileURL else { return nil }
-        return runningAppPID(matchingBundleURL: tileURL)
+        guard let pid = runningAppPID(matchingBundleURL: tileURL) else { return nil }
+
+        // Finder is always running and must never be quit from its Dock tile.
+        // Ignoring it here lets the middle click pass through untouched.
+        if NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == FinderWindowController.bundleIdentifier {
+            return nil
+        }
+        return pid
     }
 
     func quit(pid: pid_t, force: Bool) {
-        guard let app = NSRunningApplication(processIdentifier: pid) else { return }
+        guard let app = NSRunningApplication(processIdentifier: pid),
+              app.bundleIdentifier != FinderWindowController.bundleIdentifier else { return }
         if force {
             if !app.forceTerminate() {
                 kill(pid, SIGKILL)
@@ -110,10 +118,12 @@ final class DockQuitter {
 /// Detects when the pointer is over a Finder window and closes every Finder
 /// window through Accessibility (no extra Automation permission needed).
 final class FinderWindowController {
+    static let bundleIdentifier = "com.apple.finder"
+
     private let systemWide = AXUIElementCreateSystemWide()
 
     private var finderPID: pid_t? {
-        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.processIdentifier
+        NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleIdentifier).first?.processIdentifier
     }
 
     /// True only when the element under the pointer belongs to a Finder window
