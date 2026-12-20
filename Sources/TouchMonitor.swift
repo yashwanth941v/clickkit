@@ -156,7 +156,7 @@ final class TouchMonitor: @unchecked Sendable {
     // MARK: - Touch frames
 
     private func shouldTrackTap(_ config: Config.Snapshot) -> Bool {
-        (config.middleClickEnabled && config.threeFingerTapEnabled) || config.dockQuitEnabled
+        config.middleClickEnabled && config.threeFingerTapEnabled
     }
 
     /// Counts touches whose center lies inside the active area of the Magic

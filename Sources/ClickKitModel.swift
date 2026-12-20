@@ -101,7 +101,6 @@ final class ClickKitModel {
     // MARK: - Private state
 
     private let engine = Engine()
-    private let dockQuitter = DockQuitter()
     private var accessibilityMonitor: AccessibilityMonitor?
     private var hideTask: Task<Void, Never>?
     private var isPanelOpen = false
@@ -238,25 +237,16 @@ final class ClickKitModel {
         engine.setMiddleClickActionsEnabled(snapshot.dockQuitEnabled || snapshot.closeFinderWindowsOnMiddleClick)
     }
 
-    /// Called on the main thread when a three-finger tap finishes.
+    /// Called on the main thread when a three-finger tap finishes. The tap is
+    /// only tracked while both Three-finger middle click and Three-finger tap
+    /// are enabled, so turning Three-finger tap off makes taps do nothing
+    /// everywhere, Dock included. The synthetic middle click then flows through
+    /// DockQuitTap for Dock/Finder actions or passes through as a normal middle click.
     private func handleThreeFingerTap() {
         let config = Config.shared.snapshot()
-        guard let point = CGEvent(source: nil)?.location else { return }
-
-        if config.middleClickEnabled && config.threeFingerTapEnabled {
-            // Flows through DockQuitTap so Dock tiles and Finder windows get
-            // their middle-click actions and everything else gets a middle click.
-            SyntheticClick.postMiddleClick(at: point)
-            return
-        }
-
-        guard config.dockQuitEnabled,
-              let action = DockQuitPolicy.action(
-                  for: CGEventSource.flagsState(.combinedSessionState),
-                  config: config
-              ),
-              let pid = dockQuitter.runningAppPID(at: point) else { return }
-        dockQuitter.quit(pid: pid, force: action == .forceQuit)
+        guard config.middleClickEnabled, config.threeFingerTapEnabled,
+              let point = CGEvent(source: nil)?.location else { return }
+        SyntheticClick.postMiddleClick(at: point)
     }
 
     // MARK: - Accessibility and conflicts

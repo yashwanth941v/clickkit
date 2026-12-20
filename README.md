@@ -6,7 +6,7 @@ A tiny, lightweight macOS menu bar app that adds the gestures macOS does not giv
 - **Trackpad:** three-finger middle click only; right click, tap, and edge behavior stay native
 - Optional **Three-finger tap** for middle click (off by default)
 - **Ignore Magic Mouse edge fingers** (on by default; Magic Mouse only) so a finger resting on the curved edge does not turn a single-finger click into a right click
-- **Dock quit:** middle-click or three-finger tap a running app's Dock icon to quit it; hold Option to force quit (on by default)
+- **Dock quit:** middle-click a running app's Dock icon to quit it; hold Option to force quit (on by default). Three-finger tap quits Dock icons too, but only while the Three-finger tap toggle is on.
 - **Finder windows:** middle-click a Finder window to close all Finder windows (off by default; enabled on the original install Mac)
 - **Auto-hide menu bar icon** (off by default): hides the icon 10 seconds after the panel closes; launching ClickKit again brings it back while the app keeps running in the background
 
@@ -99,9 +99,9 @@ All controls are native SwiftUI checkboxes/buttons with the system window materi
 
 - **Magic Mouse edge safe area (on by default):** fingers resting in the outer 5% band of the Magic Mouse touch surface on any side are ignored when counting fingers. A finger resting along the right edge no longer turns a single-finger click into a two-finger right click, and it does not break a two-finger or three-finger click either. Calibrated on a Magic Mouse where a resting edge finger sits at x≈0.99 while deliberate fingers stay between x≈0.15 and x≈0.91.
 - **Trackpad stays native:** ClickKit does not apply the edge safe area, does not convert two-finger clicks, and does not touch scroll/swipe gestures. Use System Settings > Trackpad for secondary click and edge behavior.
-- **Three-finger tap** uses a per-contact recognizer (maximum 350 ms, maximum travel 0.06, exactly three contacts at peak, cancelled by a swipe or a physical click). It is off by default because most users prefer a physical three-finger click; when off, a three-finger tap still quits an app when it lands on a Dock icon while **Quit apps from the Dock** is on.
-- **Dock quit:** middle-clicking (or three-finger tapping/pressing, when converted to middle click) a running app's Dock icon quits it. Hold Option to force quit when **Force quit with Option** is on. The click is swallowed so the Dock never sees it. Dock folders, minimized windows, the Trash, and ambiguous duplicate running copies are ignored.
-- **Finder windows:** with **Close Finder windows on middle click** on, a plain middle click anywhere over a Finder window closes every Finder window via Accessibility. Off by default so middle-click folder/link actions in Finder keep working for new users.
+- **Three-finger tap** uses a per-contact recognizer (maximum 350 ms, maximum travel 0.06, exactly three contacts at peak, cancelled by a swipe or a physical click). It is off by default because most users prefer a physical three-finger click. The toggle is respected everywhere: when it is off, a three-finger tap does nothing at all, Dock included. When it is on, a tap becomes a middle click — which quits an app over a Dock icon or closes Finder windows over a Finder window if those actions are enabled.
+- **Dock quit:** middle-clicking a running app's Dock icon — with a real middle button, Magic Mouse three-finger click, trackpad three-finger click, or three-finger tap while that toggle is on — quits it. Hold Option to force quit when **Force quit with Option** is on. The click is swallowed so the Dock never sees it. Dock folders, minimized windows, the Trash, and ambiguous duplicate running copies are ignored.
+- **Finder windows:** with **Close Finder windows on middle click** on, a plain middle click anywhere over a Finder window closes every Finder window via Accessibility and leaves Finder running/active. Off by default so middle-click folder/link actions in Finder keep working for new users.
 - **Auto-hide menu bar icon:** when enabled, the icon disappears 10 seconds after the panel closes (or after the app is reopened/revealed without opening the panel). While the panel is open the icon stays put. Launching ClickKit again (`open -a ClickKit`) reveals the icon; the listener keeps running in the background the entire time.
 
 ## Conflicting settings
@@ -111,7 +111,7 @@ ClickKit reads (never writes) the macOS settings that overlap with its gestures:
 | macOS setting | Where | Conflicts with | When ClickKit warns |
 | --- | --- | --- | --- |
 | **Use three finger drag** (`TrackpadThreeFingerDrag`) | Accessibility > Pointer Control > Trackpad Options… > Dragging style | Three-finger middle click | Three-finger middle click is on |
-| **Look up & data detectors: Tap with three fingers** (`TrackpadThreeFingerTapGesture`) | Trackpad > More Gestures | Three-finger tap and Dock quit by three-finger tap | Three-finger middle click + Three-finger tap are on, or Quit apps from the Dock is on |
+| **Look up & data detectors: Tap with three fingers** (`TrackpadThreeFingerTapGesture`) | Trackpad > More Gestures | Three-finger tap | Three-finger middle click and Three-finger tap are both on |
 | **Magic Mouse Secondary click** (`MouseButtonMode` not `OneButton`) | Mouse | Two-finger right click | Two-finger right click is on |
 
 How the prompt works:
@@ -133,7 +133,7 @@ How the prompt works:
   - There is no polling, no extra click, and no synthetic click for physical clicks: the event is converted before any app sees it, so added latency is effectively zero.
 - **Dock quit and Finder close:** a second lightweight session-level tap watches only middle-button down/up events (created only while Quit apps from the Dock or Close Finder windows on middle click is on). On a middle click it asks Accessibility for the element under the pointer:
   - over a running app's Dock tile (application Dock item subrole, matched by bundle URL to a single running process): quits or force quits it and swallows the click and its matching up event;
-  - over a Finder window (an ancestor has the window role): closes all Finder windows via their Accessibility close buttons and swallows the click;
+  - over a Finder window (an ancestor has the window role): closes all Finder windows via their Accessibility close buttons, activates Finder so it stays visibly running, and swallows the click;
   - anywhere else: passes the middle click through unchanged.
   No Apple Events/Automation permission is needed; Accessibility is already granted to ClickKit.
 - **Self-healing:**

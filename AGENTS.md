@@ -79,7 +79,7 @@ Run these steps in order from a shell on the target Mac.
    | Conflict id | macOS setting | What the user should do |
    | --- | --- | --- |
    | `threeFingerDrag` | Accessibility > Pointer Control > Trackpad Options… > Dragging style: Three Finger Drag | Turn it off / pick another dragging style in System Settings, or turn off **Three-finger middle click** in ClickKit |
-   | `threeFingerTapLookUp` | Trackpad > More Gestures > Look up & data detectors: Tap with three fingers | Set it to **Tap with one finger** or **Off**, or turn off **Three-finger tap** / **Quit apps from the Dock** in ClickKit |
+   | `threeFingerTapLookUp` | Trackpad > More Gestures > Look up & data detectors: Tap with three fingers | Set it to **Tap with one finger** or **Off**, or turn off **Three-finger tap** in ClickKit |
    | `magicMouseSecondaryClick` | Mouse > Secondary click | Turn **Secondary click** off in System Settings, or turn off **Two-finger right click** in ClickKit |
 
    Only the user can change these in System Settings. The app's alert has an **Open System Settings** button for them. Re-check status after they change settings. `./verify.sh` fails while any conflict remains.
@@ -121,8 +121,8 @@ Run these steps in order from a shell on the target Mac.
 
    - Magic Mouse: one-finger click = left click, two-finger click = right click, three-finger click = middle click.
    - Trackpad: two-finger click stays native; three-finger click = middle click; if Three-finger tap is on, three-finger tap = middle click.
-   - Dock: open a disposable app, then middle-click (or three-finger tap) its Dock icon; it quits. Hold Option while middle-clicking to force quit.
-   - Finder: with a Finder window open, middle-click anywhere in the window; all Finder windows close (only when Close Finder windows on middle click is on).
+   - Dock: open a disposable app, then middle-click its Dock icon; it quits. Hold Option while middle-clicking to force quit. Three-finger tap quits a Dock icon only when Three-finger tap is also on.
+   - Finder: with a Finder window open, middle-click anywhere in the window; all Finder windows close and Finder stays running/active (only when Close Finder windows on middle click is on).
    - If Auto-hide menu bar icon is on: open the panel, close it, wait 10 s (icon hides), run `open -a ClickKit` or launch the app again (icon returns), and confirm gestures still work while hidden.
 
 ## Status file

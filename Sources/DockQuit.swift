@@ -159,6 +159,14 @@ final class FinderWindowController {
             let closeButton = closeRef as! AXUIElement
             AXUIElementPerformAction(closeButton, kAXPressAction as CFString)
         }
+
+        // Keep Finder as the active app after its last window closes, so it
+        // still reads as open/running in the Dock instead of appearing to quit.
+        if let finderApp = NSRunningApplication(processIdentifier: finderPID) {
+            DispatchQueue.main.async {
+                finderApp.activate(options: [])
+            }
+        }
     }
 
     private func parent(of element: AXUIElement) -> AXUIElement? {
