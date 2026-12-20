@@ -22,7 +22,7 @@ struct ClickKitPanel: View {
                 }
                 gesturesSection
                 Divider()
-                dockAndFinderSection
+                dockSection
                 Divider()
             }
 
@@ -41,7 +41,7 @@ struct ClickKitPanel: View {
         HStack(spacing: 12) {
             Image(systemName: "cursorarrow")
                 .font(.system(size: 24))
-                .foregroundStyle(model.iconDimmed ? Color.secondary : Color.accentColor)
+                .foregroundStyle(Color.white.opacity(model.iconDimmed ? 0.45 : 1.0))
                 .symbolRenderingMode(.hierarchical)
                 .frame(width: 30)
 
@@ -138,9 +138,9 @@ struct ClickKitPanel: View {
         .padding(.vertical, 12)
     }
 
-    private var dockAndFinderSection: some View {
+    private var dockSection: some View {
         VStack(alignment: .leading, spacing: 9) {
-            sectionTitle("Dock & Finder")
+            sectionTitle("Dock")
             Toggle("Middle-click Dock icon to quit", isOn: $model.dockQuitEnabled)
             Toggle("Hold Option to force quit", isOn: $model.dockForceQuitEnabled)
                 .disabled(!model.dockQuitEnabled)
@@ -154,7 +154,6 @@ struct ClickKitPanel: View {
 
     private var optionsSection: some View {
         VStack(alignment: .leading, spacing: 9) {
-            sectionTitle("Menu Bar & Startup")
             Toggle("Auto-hide menu bar icon", isOn: $model.autoHideMenuBarIcon)
             Toggle("Launch at login", isOn: Binding(
                 get: { model.launchAtLogin },

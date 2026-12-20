@@ -66,7 +66,7 @@ open /Applications/ClickKit.app
 
 Clicking the menu bar icon opens a compact 320pt Liquid Glass panel:
 
-- **Header:** SF Symbol `cursorarrow`, app name, and a one-line summary of the active gestures (or "Accessibility access needed" / "All gestures are off").
+- **Header:** white SF Symbol `cursorarrow` glyph, app name, and a one-line summary of the active gestures (or "Accessibility access needed" / "All gestures are off").
 - **Allow Accessibility access** callout with **Open System Settings…** until permission is granted.
 - **Conflicting settings** callout with **Review…** when a conflicting macOS setting is detected.
 - **Mouse & Trackpad section:**
@@ -74,16 +74,14 @@ Clicking the menu bar icon opens a compact 320pt Liquid Glass panel:
   - Three-finger middle click
   - Three-finger tap = middle click (disabled while middle click is off; off by default)
   - Ignore Magic Mouse edge fingers
-- **Dock & Finder section:**
+- **Dock section:**
   - Middle-click Dock icon to quit
   - Hold Option to force quit (disabled while Dock quit is off)
   - Close all Finder windows on middle-click
-- **Menu Bar & Startup section:**
-  - Auto-hide menu bar icon
-  - Launch at login
+- **Auto-hide menu bar icon** and **Launch at login** rows follow without a section heading.
 - **Quit ClickKit** full-width capsule button.
 
-All controls are native SwiftUI checkboxes/buttons with the system window material; the only SF Symbols are the header pointer glyph (`cursorarrow`) and the permission/conflict callout icons. The menu bar label is a template `cursorarrow` SF Symbol that dims through its alpha channel when permission is missing or both gestures are off.
+All controls are native SwiftUI checkboxes/buttons with the system window material; the only SF Symbols are the header pointer glyph (`cursorarrow`, rendered white) and the permission/conflict callout icons. The menu bar label is a solid white `cursorarrow` image (not a template) nudged slightly upward for optical alignment with neighboring menu bar icons; it dims through its alpha channel when permission is missing or both gestures are off, and stays white in dark, light, and highlighted menu bar states.
 
 ## Gestures
 
@@ -186,7 +184,7 @@ Example lines: `touch device 0: trackpad`, `touch device 1: mouse`, `converted l
 
 ## Files
 
-- `Sources/ClickKitApp.swift` - SwiftUI `MenuBarExtra` app entry, status item insertion binding, template SF Symbol label
+- `Sources/ClickKitApp.swift` - SwiftUI `MenuBarExtra` app entry, status item insertion binding, white optically aligned `cursorarrow` label
 - `Sources/ClickKitPanel.swift` - Liquid Glass panel layout: header, callouts, checkboxes, options, Quit
 - `Sources/ClickKitModel.swift` - observable state, gesture toggles, auto-hide task, conflict alert, launch at login, status file
 - `Sources/AppDelegate.swift` - app lifecycle and reopen-to-reveal handling
@@ -200,7 +198,7 @@ Example lines: `touch device 0: trackpad`, `touch device 1: mouse`, `converted l
 - `Sources/SystemPermissions.swift`, `Sources/AccessibilityMonitor.swift` - Accessibility trust check/polling and settings URL
 - `Sources/Log.swift` - stderr logger
 - `Resources/Info.plist` - agent app (`LSUIElement`) bundle metadata
-- `Resources/AppIcon.icon` - Icon Composer document (`cursorarrow` SF Symbol glass glyph on an understated slate gradient; same colors in light and dark)
+- `Resources/AppIcon.icon` - Icon Composer document (`cursorarrow` SF Symbol glass glyph on an understated slate gradient; the arrow stays white in light, dark, and tinted appearances)
 - `Resources/AppIcon.icns` - checked-in fallback icon for CLT-only builds
 - `build.sh` - compiles Swift, compiles the Icon Composer document with `actool` (or falls back to `.icns`), signs the bundle into `build/`
 - `install.sh`, `verify.sh`, `uninstall.sh` - agent-friendly installation, verification, and cleanup

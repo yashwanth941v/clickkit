@@ -35,6 +35,11 @@ struct MenuBarLabel: View {
     private static let normalIcon = icon(dimmed: false)
     private static let dimmedIcon = icon(dimmed: true)
 
+    /// Cursor arrows read slightly low in menu bar slots because of the
+    /// symbol's asymmetric tip/tail, so nudge the glyph up to optically center
+    /// it with neighboring menu bar icons.
+    private static let opticalOffset: CGFloat = 0.5
+
     private static func icon(dimmed: Bool) -> NSImage {
         let symbol = NSImage(systemSymbolName: "cursorarrow", accessibilityDescription: "ClickKit")
             ?? NSImage()
@@ -42,10 +47,18 @@ struct MenuBarLabel: View {
         let sized = symbol.withSymbolConfiguration(config) ?? symbol
         let size = sized.size
         let image = NSImage(size: size, flipped: false) { rect in
-            sized.draw(in: rect, from: .zero, operation: .sourceOver, fraction: dimmed ? 0.45 : 1.0)
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            // Draw the symbol as a mask, then fill it with solid white so the
+            // icon stays white in dark, light, and highlighted menu bar states.
+            let drawRect = rect.offsetBy(dx: 0, dy: opticalOffset)
+            sized.draw(in: drawRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+            context.setBlendMode(.sourceIn)
+            let alpha: CGFloat = dimmed ? 0.45 : 1.0
+            context.setFillColor(NSColor(srgbRed: 1, green: 1, blue: 1, alpha: alpha).cgColor)
+            context.fill(rect)
             return true
         }
-        image.isTemplate = true
+        image.isTemplate = false
         return image
     }
 }
