@@ -66,10 +66,10 @@
           ],
           "glass": true,
           "hidden": false,
-          "image-name": "magicmouse.svg",
-          "name": "Magic Mouse",
+          "image-name": "cursorarrow.png",
+          "name": "cursorarrow",
           "position": {
-            "scale": 1.0,
+            "scale": 0.72,
             "translation-in-points": [
               0,
               0
