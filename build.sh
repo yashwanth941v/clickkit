@@ -7,6 +7,11 @@ BUNDLE_ID="com.yashwanth.clickkit"
 BUILD_DIR="$ROOT/build"
 APP="$BUILD_DIR/$APP_NAME.app"
 MIN_MACOS="14.0"
+HOST_ARCH="$(uname -m)"
+case "$HOST_ARCH" in
+	arm64|x86_64) ;;
+	*) echo "error: unsupported architecture: $HOST_ARCH" >&2; exit 1 ;;
+esac
 
 # Signing with a stable identity keeps the Accessibility permission across
 # rebuilds. Fall back to ad-hoc signing if no development identity is present.
@@ -19,7 +24,7 @@ xcrun swiftc \
 	-O -whole-module-optimization \
 	-swift-version 5 \
 	-parse-as-library \
-	-target "arm64-apple-macos${MIN_MACOS}" \
+	-target "${HOST_ARCH}-apple-macos${MIN_MACOS}" \
 	-F/System/Library/PrivateFrameworks \
 	-framework MultitouchSupport \
 	-framework AppKit \

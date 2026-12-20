@@ -7,14 +7,16 @@ A tiny, lightweight macOS menu bar app that adds the gestures macOS does not giv
 - Optional **Three-finger tap** for middle click (off by default)
 - **Ignore Magic Mouse edge fingers** (on by default; Magic Mouse only) so a finger resting on the curved edge does not turn a single-finger click into a right click
 - **Dock quit:** middle-click a running app's Dock icon to quit it; hold Option to force quit (on by default). Three-finger tap quits Dock icons too, but only while the Three-finger tap toggle is on.
-- **Finder windows:** middle-click a Finder window or the Finder Dock icon to close all Finder windows (off by default; enabled on the original install Mac)
+- **Finder windows:** middle-click a Finder window or the Finder Dock icon to close all Finder windows (off by default)
 - **Auto-hide menu bar icon** (off by default): hides the icon 10 seconds after the panel closes; launching ClickKit again brings it back while the app keeps running in the background
 
 The app is a native SwiftUI + AppKit menu bar utility with a Liquid Glass panel, SF Symbols, and an Icon Composer app icon (light, dark, and tinted variants). No Dock icon, no windows, no network, no telemetry.
 
 ## For AI agents
 
-Point your agent at this repo and it can install and verify ClickKit using the machine-readable runbook:
+Point your agent at this repo and it can install and verify ClickKit using the machine-readable runbook. For example:
+
+> Install ClickKit from https://github.com/yashwanth941v/clickkit by following `AGENTS.md`, verify it with `./verify.sh`, and walk me through the Accessibility permission and physical smoke test.
 
 - [`AGENTS.md`](AGENTS.md) - full install, permission, conflict-resolution, verification, and smoke-test instructions for agents
 - `./install.sh` - non-interactive, idempotent build + install to `/Applications` + launch + open the Accessibility pane
@@ -33,15 +35,14 @@ Requires macOS 14 or newer and Xcode Command Line Tools (`swiftc`, `codesign`, `
 git clone https://github.com/yashwanth941v/clickkit.git
 cd clickkit
 ./install.sh
-./verify.sh
 ```
 
-Then grant Accessibility permission when prompted:
+Grant Accessibility permission when prompted:
 
 - **macOS 26/27:** System Settings > Privacy & Security > System & App Protection Override > add **ClickKit** with `+`, enable it, authenticate.
 - **macOS 14/15:** System Settings > Privacy & Security > Accessibility > enable **ClickKit**, authenticate.
 
-ClickKit polls for permission and starts working immediately after it is granted. Then open the menu bar icon (a pointer glyph, SF Symbol `cursorarrow`). If a conflicting macOS gesture setting is enabled, ClickKit shows a native alert explaining what to turn off.
+ClickKit polls for permission and starts working immediately after it is granted. Then run `./verify.sh`; it exits 0 once setup is complete. Open the menu bar icon (a pointer glyph, SF Symbol `cursorarrow`). If a conflicting macOS gesture setting is enabled, ClickKit shows a native alert explaining what to turn off.
 
 ### Build and install manually
 
@@ -116,7 +117,7 @@ How the prompt works:
 - The alert is shown once per combination of conflicts. While any conflict remains, the **Conflicting settings** callout stays in the panel and its **Review…** button reopens the alert.
 - Enabling a ClickKit option that creates a new conflict (for example turning on Three-finger tap while Look up & data detectors is set to Tap with three fingers) prompts immediately.
 - When the conflicts are resolved, the dismissal is cleared, so if one is turned back on later the alert appears again.
-- On the original install Mac all three settings are already off/native (`TrackpadThreeFingerDrag = 0`, `TrackpadThreeFingerTapGesture = 0`, `MouseButtonMode = OneButton`), so no alert appears.
+- When none of these settings is enabled, no alert appears.
 
 ## How it works
 
@@ -148,12 +149,12 @@ How the prompt works:
 
 ## Requirements
 
-- macOS 14 or newer (built and tested on macOS 27.3, arm64).
+- macOS 14 or newer (built and tested on macOS 27.3 arm64; `build.sh` targets the host architecture, so Intel Macs build x86_64 as well, though Intel hardware is untested).
 - Xcode Command Line Tools to build. Full Xcode 26+ optional for `actool` (Icon Composer Liquid Glass icon variants).
 - A Magic Mouse and/or trackpad.
   - For the Magic Mouse, turn **off** `System Settings > Mouse > Secondary click` so the right side no longer acts as right click; two-finger click is handled by ClickKit instead. ClickKit offers to point you there on first run if it is on.
   - Trackpad right click is left to System Settings > Trackpad > Secondary click.
-- Accessibility permission. On macOS 27 this lives under **Privacy & Security > System & App Protection Override**: click **+**, choose `ClickKit`, select the capabilities, and authenticate. On macOS 14/15 it lives under **Privacy & Security > Accessibility**. The app is signed with the local Apple Development identity so the grant normally survives rebuilds.
+- Accessibility permission. On macOS 27 this lives under **Privacy & Security > System & App Protection Override**: click **+**, choose `ClickKit`, select the capabilities, and authenticate. On macOS 14/15 it lives under **Privacy & Security > Accessibility**. `build.sh` signs with the first Apple Development identity in your keychain if present, otherwise ad-hoc; ad-hoc rebuilds may require re-granting Accessibility.
 
 ## Advanced defaults
 

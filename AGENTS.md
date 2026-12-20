@@ -12,13 +12,13 @@ Install **ClickKit**, a tiny macOS menu bar utility that adds:
 - Optional Magic Mouse edge safe area so a finger resting on the edge does not turn a single-finger click into a right click (on by default, Magic Mouse only)
 - Optional auto-hide menu bar icon: hides the icon 10 seconds after the panel closes; launching ClickKit again brings it back while the app keeps running.
 - **Dock quit:** middle-click or three-finger tap a running app's Dock icon to quit it; hold Option to force quit (on by default).
-- **Finder windows:** middle-click a Finder window or the Finder Dock icon to close all Finder windows (off by default; enabled on the original install Mac).
+- **Finder windows:** middle-click a Finder window or the Finder Dock icon to close all Finder windows (off by default).
 
 The app is a menu bar-only (`LSUIElement`) SwiftUI + AppKit app. It requires Accessibility permission to rewrite clicks, which a human must grant in System Settings. Everything else is scriptable.
 
 ## Supported environment
 
-- macOS 14 or newer (tested on macOS 27.3 arm64).
+- macOS 14 or newer (tested on macOS 27.3 arm64; `build.sh` targets the host architecture, so Intel Macs build x86_64 as well, though Intel hardware is untested).
 - Xcode Command Line Tools (`swiftc`, `codesign`, `xcrun`, `python3`).
 - Full Xcode is optional: it provides `actool` for rebuilding the Icon Composer Liquid Glass icon (`Resources/AppIcon.icon`); otherwise `build.sh` uses the checked-in `Resources/AppIcon.icns`.
 - A logged-in GUI session for the app to show its menu bar panel and System Settings prompts.
@@ -89,7 +89,7 @@ Run these steps in order from a shell on the target Mac.
    The user can toggle these in ClickKit's panel (defaults in parentheses):
 
    - **Mouse & Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Three-finger tap = middle click (off), Ignore Magic Mouse edge fingers (on)
-   - **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Close all Finder windows on middle-click (off by default; enabled on the original install Mac)
+   - **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Close all Finder windows on middle-click (off by default)
    - **Below the Dock section (no heading):** Auto-hide menu bar icon (off; hides the icon 10 s after closing the panel and launching ClickKit again reveals it while the engine keeps running), Launch at login (off unless already registered; a human click in the panel is the simplest way; do not silently add login items)
 
    For headless changes, preferences live under `com.yashwanth.clickkit`:
