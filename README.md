@@ -81,7 +81,7 @@ Clicking the menu bar icon opens a compact 320pt Liquid Glass panel:
 - **Auto-hide menu bar icon** and **Launch at login** rows follow without a section heading.
 - **Quit ClickKit** full-width capsule button.
 
-All controls are native SwiftUI checkboxes/buttons with the system window material; the only SF Symbols are the header pointer glyph (`cursorarrow`, rendered white) and the permission/conflict callout icons. The menu bar label is a solid white `cursorarrow` image (not a template) nudged slightly upward for optical alignment with neighboring menu bar icons; it dims through its alpha channel when permission is missing or both gestures are off, and stays white in dark, light, and highlighted menu bar states.
+All controls are native SwiftUI checkboxes/buttons with the system window material; the only SF Symbols are the header pointer glyph (`cursorarrow`, rendered white) and the permission/conflict callout icons. The menu bar label is a solid white `cursorarrow` image (not a template) nudged slightly upward and left-padded for optical alignment with neighboring menu bar icons; it dims through its alpha channel when permission is missing or both gestures are off, and stays white in dark, light, and highlighted menu bar states.
 
 ## Gestures
 
@@ -198,7 +198,7 @@ Example lines: `touch device 0: trackpad`, `touch device 1: mouse`, `converted l
 - `Sources/SystemPermissions.swift`, `Sources/AccessibilityMonitor.swift` - Accessibility trust check/polling and settings URL
 - `Sources/Log.swift` - stderr logger
 - `Resources/Info.plist` - agent app (`LSUIElement`) bundle metadata
-- `Resources/AppIcon.icon` - Icon Composer document (`cursorarrow` SF Symbol glass glyph on an understated slate gradient; the arrow stays white in light, dark, and tinted appearances)
+- `Resources/AppIcon.icon` - Icon Composer document (`cursorarrow` SF Symbol glass glyph on an understated slate gradient, nudged slightly right for optical alignment; the arrow stays white in light, dark, and tinted appearances)
 - `Resources/AppIcon.icns` - checked-in fallback icon for CLT-only builds
 - `build.sh` - compiles Swift, compiles the Icon Composer document with `actool` (or falls back to `.icns`), signs the bundle into `build/`
 - `install.sh`, `verify.sh`, `uninstall.sh` - agent-friendly installation, verification, and cleanup

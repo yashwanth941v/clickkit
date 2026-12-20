@@ -35,22 +35,29 @@ struct MenuBarLabel: View {
     private static let normalIcon = icon(dimmed: false)
     private static let dimmedIcon = icon(dimmed: true)
 
-    /// Cursor arrows read slightly low in menu bar slots because of the
-    /// symbol's asymmetric tip/tail, so nudge the glyph up to optically center
-    /// it with neighboring menu bar icons.
+    /// Cursor arrows read slightly low and left-heavy in menu bar slots because
+    /// of the symbol's asymmetric tip/tail, so nudge the glyph up and add a
+    /// little left padding to optically center it with neighboring icons.
     private static let opticalOffset: CGFloat = 0.5
+    private static let leftPadding: CGFloat = 1.0
 
     private static func icon(dimmed: Bool) -> NSImage {
         let symbol = NSImage(systemSymbolName: "cursorarrow", accessibilityDescription: "ClickKit")
             ?? NSImage()
         let config = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
         let sized = symbol.withSymbolConfiguration(config) ?? symbol
-        let size = sized.size
+        let glyphSize = sized.size
+        let size = NSSize(width: glyphSize.width + leftPadding, height: glyphSize.height)
         let image = NSImage(size: size, flipped: false) { rect in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             // Draw the symbol as a mask, then fill it with solid white so the
             // icon stays white in dark, light, and highlighted menu bar states.
-            let drawRect = rect.offsetBy(dx: 0, dy: opticalOffset)
+            let drawRect = NSRect(
+                x: leftPadding,
+                y: opticalOffset,
+                width: glyphSize.width,
+                height: glyphSize.height
+            )
             sized.draw(in: drawRect, from: .zero, operation: .sourceOver, fraction: 1.0)
             context.setBlendMode(.sourceIn)
             let alpha: CGFloat = dimmed ? 0.45 : 1.0
