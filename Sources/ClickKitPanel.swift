@@ -157,7 +157,7 @@ struct ClickKitPanel: View {
 
     private var dockCaption: String {
         let tap = model.middleClickEnabled && model.threeFingerTapEnabled ? " or three-finger tap" : ""
-        return "Middle-click\(tap) a Dock icon to quit; hold Option to force quit. Middle-clicking a Finder window closes all Finder windows."
+        return "Middle-click\(tap) a Dock icon to quit; hold Option to force quit. Middle-clicking a Finder window or the Finder Dock icon closes all Finder windows."
     }
 
     private var optionsSection: some View {
