@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var fingerItems: [NSMenuItem] = []
     private var allowMoreFingersMenuItem: NSMenuItem!
     private var tapToClickMenuItem: NSMenuItem!
+    private var edgeSafeAreaMenuItem: NSMenuItem!
     private var ignoreAppMenuItem: NSMenuItem!
     private var pauseMenuItem: NSMenuItem!
     private var launchAtLoginMenuItem: NSMenuItem!
@@ -106,6 +107,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tapToClickMenuItem.target = self
         menu.addItem(tapToClickMenuItem)
 
+        edgeSafeAreaMenuItem = NSMenuItem(
+            title: "Ignore Edge Fingers",
+            action: #selector(toggleEdgeSafeArea),
+            keyEquivalent: ""
+        )
+        edgeSafeAreaMenuItem.target = self
+        menu.addItem(edgeSafeAreaMenuItem)
+
         ignoreAppMenuItem = NSMenuItem(
             title: "Ignore Focused App",
             action: #selector(toggleIgnoredApp),
@@ -182,6 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tapToClickMenuItem.state = config.tapToClick ? .on : .off
         let fingerLabel = "\(config.middleClickFingers)\(config.allowMoreFingers ? "+" : "")"
         tapToClickMenuItem.title = "Tap to Click (\(fingerLabel) Fingers)"
+        edgeSafeAreaMenuItem.state = config.edgeSafeAreaEnabled ? .on : .off
 
         pauseMenuItem.title = config.isPaused ? "Resume" : "Pause"
         launchAtLoginMenuItem.state = launchAtLoginEnabled ? .on : .off
@@ -234,6 +244,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleTapToClick() {
         Config.shared.tapToClick.toggle()
+        refreshMenu()
+    }
+
+    @objc private func toggleEdgeSafeArea() {
+        Config.shared.edgeSafeAreaEnabled.toggle()
         refreshMenu()
     }
 

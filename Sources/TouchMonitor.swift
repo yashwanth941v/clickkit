@@ -20,6 +20,7 @@ final class TouchMonitor: @unchecked Sendable {
 
     private let lock = NSLock()
     private var latestFingerCount: Int32 = 0
+    private var latestActiveFingerCount: Int32 = 0
 
     // Tap-to-click gesture state, guarded by `lock`.
     private var touchStartTime: Date?
@@ -41,11 +42,13 @@ final class TouchMonitor: @unchecked Sendable {
 
     private init() {}
 
-    /// Number of fingers currently on the surface. Called from the event tap.
-    func currentFingerCount() -> Int {
+    /// Number of fingers currently inside the active area (excluding fingers
+    /// resting in the outer edge band when the safe area is enabled). Called
+    /// from the event tap to decide between right click and middle click.
+    func currentActiveFingerCount() -> Int {
         lock.lock()
         defer { lock.unlock() }
-        return Int(latestFingerCount)
+        return Int(latestActiveFingerCount)
     }
 
     /// Records that a physical click was converted to a middle click, so the
@@ -58,15 +61,48 @@ final class TouchMonitor: @unchecked Sendable {
 
     // MARK: - Touch frames
 
+    /// Counts touches whose center lies inside the active area, ignoring the
+    /// outer `edgeMargin` band on each side when the safe area is enabled.
+    private func countActiveFingers(
+        touches: UnsafeRawPointer?,
+        numberOfTouches: Int32,
+        config: Config.Snapshot
+    ) -> Int32 {
+        guard numberOfTouches > 0 else { return 0 }
+        guard config.edgeSafeAreaEnabled, let touches else { return numberOfTouches }
+
+        let margin = config.edgeMargin
+        let upper = 1.0 - margin
+        let buffer = touches.assumingMemoryBound(to: MTTouch.self)
+        var active: Int32 = 0
+        for index in 0..<Int(numberOfTouches) {
+            let position = buffer[index].normalizedVector.position
+            if position.x >= margin, position.x <= upper,
+               position.y >= margin, position.y <= upper {
+                active += 1
+            }
+        }
+        return active
+    }
+
     private func handleFrame(touches: UnsafeRawPointer?, numberOfTouches: Int32) {
         let config = Config.shared.snapshot()
         let now = Date()
         var countChanged = false
         var emulateMiddleClick = false
+        let activeCount = countActiveFingers(
+            touches: touches,
+            numberOfTouches: numberOfTouches,
+            config: config
+        )
 
         lock.lock()
         if latestFingerCount != numberOfTouches {
             latestFingerCount = numberOfTouches
+            countChanged = true
+        }
+        if latestActiveFingerCount != activeCount {
+            latestActiveFingerCount = activeCount
             countChanged = true
         }
 
@@ -77,7 +113,7 @@ final class TouchMonitor: @unchecked Sendable {
             middleClickPos2 = .zero
             lock.unlock()
             if countChanged && debugLogging {
-                log("fingers: \(numberOfTouches)")
+                log("fingers: \(numberOfTouches) active: \(activeCount)")
             }
             return
         }
@@ -131,7 +167,7 @@ final class TouchMonitor: @unchecked Sendable {
         lock.unlock()
 
         if countChanged && debugLogging {
-            log("fingers: \(numberOfTouches)")
+            log("fingers: \(numberOfTouches) active: \(activeCount)")
         }
         if emulateMiddleClick {
             if debugLogging {
@@ -191,6 +227,7 @@ final class TouchMonitor: @unchecked Sendable {
     private func resetState() {
         lock.lock()
         latestFingerCount = 0
+        latestActiveFingerCount = 0
         touchStartTime = nil
         maybeMiddleClick = false
         middleClickPos1 = .zero

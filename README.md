@@ -20,6 +20,7 @@ The middle-click behavior and tap-to-click logic are adapted from [MiddleClick](
 | 4 or 5 (if selected in the menu) | Middle click | Middle click |
 
 - Two fingers always means right click. Middle click uses the configured finger count (3 by default) and can be set to 3, 4, or 5 in the menu, so the two gestures never overlap.
+- **Edge safe area (on by default):** fingers resting in the outer 5% band of the touch surface on any side are ignored when counting fingers. A finger resting along the right edge no longer turns a single-finger click into a two-finger right click, and it does not break a two- or three-finger click either. Calibrated on a Magic Mouse where a resting edge finger sits at x≈0.99 while deliberate fingers stay between x≈0.15 and x≈0.91. Toggle it with **Ignore Edge Fingers** in the menu.
 - "Allow More Fingers" makes middle click trigger with the configured count or more (for example 3+ fingers).
 - "Ignore `<App>`" disables middle click (physical click conversion and tap emulation) in the currently focused app, for example Finder when you use three-finger drag there. Right click still works.
 - "Pause" disables both right-click and middle-click conversion and tap emulation; clicks pass through normally.
@@ -27,7 +28,7 @@ The middle-click behavior and tap-to-click logic are adapted from [MiddleClick](
 ## How it works
 
 - **Finger count** comes from the Magic Mouse / trackpad touch surface through Apple's private `MultitouchSupport.framework`, the same source MiddleClick uses. Only the finger count, and while tap-to-click is on the summed normalized touch positions for the current tap gesture, are processed transiently in memory. Nothing is stored, logged, or sent anywhere.
-- **Physical clicks** are handled by a `CGEvent` tap at the HID level. When it receives a mouse-down and exactly two fingers are on the surface, it rewrites that same event in place from `leftMouseDown` to `rightMouseDown` (and the matching drag/up events). With the configured middle-click finger count it rewrites left or right clicks to `otherMouseDown` with button number 2 (middle button), matching MiddleClick's technique. No polling, no extra click, no synthetic click: the event is converted before any app sees it, so added latency is effectively zero.
+- **Physical clicks** are handled by a `CGEvent` tap at the HID level. When it receives a mouse-down and exactly two active fingers are on the surface, it rewrites that same event in place from `leftMouseDown` to `rightMouseDown` (and the matching drag/up events). With the configured middle-click finger count it rewrites left or right clicks to `otherMouseDown` with button number 2 (middle button), matching MiddleClick's technique. Active fingers are the touches inside the edge safe area (see above). No polling, no extra click, no synthetic click: the event is converted before any app sees it, so added latency is effectively zero.
 - **Tap-to-click** (off by default) tracks the touch start and end positions and, when a tap within the configured time/distance thresholds finishes, posts a middle click at the pointer location, like MiddleClick does.
 - **Self-healing:**
   - revives the event tap immediately if macOS disables it (`tapDisabledByTimeout`)
@@ -74,6 +75,7 @@ The menu bar icon (`computermouse`) opens:
   - **3 Fingers / 4 Fingers / 5 Fingers**
   - **Allow More Fingers**
 - **Tap to Click (3 Fingers)** - toggles three-finger tap emulation for the current middle-click finger count
+- **Ignore Edge Fingers** - toggles the edge safe area that ignores fingers resting in the outer border band (on by default)
 - **Ignore `<Focused App>`** - toggles ignoring the frontmost app for middle click
 - **Pause / Resume** - temporarily makes clicks act normally
 - **Launch at Login** (enabled for this install)
@@ -93,7 +95,11 @@ defaults write com.yashwanth.TwoFingerRightClick maxDistanceDelta -float 0.03
 # Maximum tap duration in milliseconds (default 300)
 defaults write com.yashwanth.TwoFingerRightClick maxTimeDelta -float 150
 
+# Outer fraction of the touch surface ignored as the edge safe area on each side (default 0.05, clamped to 0...0.25)
+defaults write com.yashwanth.TwoFingerRightClick edgeMargin -float 0.05
+
 # Persisted equivalents of the menu settings
+defaults write com.yashwanth.TwoFingerRightClick edgeSafeAreaEnabled -bool true
 defaults write com.yashwanth.TwoFingerRightClick middleClickFingers -int 4
 defaults write com.yashwanth.TwoFingerRightClick allowMoreFingers -bool true
 defaults write com.yashwanth.TwoFingerRightClick tapToClick -bool true
@@ -103,7 +109,7 @@ defaults write com.yashwanth.TwoFingerRightClick tapToClick -bool true
 
 ## Debugging
 
-Run the binary with `TFRC_DEBUG=1` to print finger-count changes, tap start/stop, click conversions, and emulated taps to stderr:
+Run the binary with `TFRC_DEBUG=1` to print finger-count changes (`fingers: 2 active: 1` shows raw and edge-filtered counts), tap start/stop, click conversions, and emulated taps to stderr:
 
 ```sh
 TFRC_DEBUG=1 /Applications/TwoFingerRightClick.app/Contents/MacOS/TwoFingerRightClick
@@ -122,7 +128,7 @@ Example lines: `converted left click -> right click`, `converted left click -> m
 
 - `Sources/main.swift` - entry point
 - `Sources/AppDelegate.swift` - menu bar item, menu, and actions
-- `Sources/Config.swift` - thread-safe preferences (middle-click fingers, tap-to-click, ignored apps, pause)
+- `Sources/Config.swift` - thread-safe preferences (middle-click fingers, tap-to-click, edge safe area, ignored apps, pause)
 - `Sources/Engine.swift` - lifecycle, wake/device/session/focus notifications, self-healing restarts
 - `Sources/TouchMonitor.swift` - registers MultitouchSupport devices; tracks finger count and tap-to-click emulation
 - `Sources/ClickTap.swift` - event tap; rewrites left clicks to right or middle clicks in place

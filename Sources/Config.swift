@@ -17,6 +17,8 @@ final class Config: @unchecked Sendable {
         var ignoredAppBundles: Set<String>
         var focusedBundleID: String?
         var isPaused: Bool
+        var edgeSafeAreaEnabled: Bool
+        var edgeMargin: Float
     }
 
     private enum Keys {
@@ -26,7 +28,14 @@ final class Config: @unchecked Sendable {
         static let maxDistanceDelta = "maxDistanceDelta"
         static let maxTimeDelta = "maxTimeDelta"
         static let ignoredAppBundles = "ignoredAppBundles"
+        static let edgeSafeAreaEnabled = "edgeSafeAreaEnabled"
+        static let edgeMargin = "edgeMargin"
     }
+
+    /// Default outer band (fraction of the surface on each side) ignored when
+    /// counting fingers, so a finger resting on the curved edge does not turn
+    /// a single-finger click into a two-finger right click.
+    static let defaultEdgeMargin: Float = 0.05
 
     /// Two fingers are always reserved for the right click, so the middle
     /// click can be configured for three, four, or five fingers.
@@ -57,6 +66,14 @@ final class Config: @unchecked Sendable {
             ? defaults.double(forKey: Keys.maxTimeDelta)
             : 300.0
 
+        let edgeSafeAreaEnabled = defaults.object(forKey: Keys.edgeSafeAreaEnabled) != nil
+            ? defaults.bool(forKey: Keys.edgeSafeAreaEnabled)
+            : true
+        let storedEdgeMargin = defaults.object(forKey: Keys.edgeMargin) != nil
+            ? defaults.float(forKey: Keys.edgeMargin)
+            : Self.defaultEdgeMargin
+        let edgeMargin = min(0.25, max(0.0, storedEdgeMargin))
+
         state = Snapshot(
             middleClickFingers: fingers,
             allowMoreFingers: defaults.bool(forKey: Keys.allowMoreFingers),
@@ -65,7 +82,9 @@ final class Config: @unchecked Sendable {
             maxTimeDelta: maxTimeMilliseconds / 1000.0,
             ignoredAppBundles: Set(defaults.stringArray(forKey: Keys.ignoredAppBundles) ?? []),
             focusedBundleID: nil,
-            isPaused: false
+            isPaused: false,
+            edgeSafeAreaEnabled: edgeSafeAreaEnabled,
+            edgeMargin: edgeMargin
         )
     }
 
@@ -114,6 +133,16 @@ final class Config: @unchecked Sendable {
             lock.lock()
             state.isPaused = newValue
             lock.unlock()
+        }
+    }
+
+    var edgeSafeAreaEnabled: Bool {
+        get { snapshot().edgeSafeAreaEnabled }
+        set {
+            lock.lock()
+            state.edgeSafeAreaEnabled = newValue
+            lock.unlock()
+            defaults.set(newValue, forKey: Keys.edgeSafeAreaEnabled)
         }
     }
 

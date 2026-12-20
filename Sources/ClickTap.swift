@@ -148,7 +148,7 @@ final class ClickTap {
         case .leftMouseDown, .rightMouseDown:
             conversion = nil
 
-            let fingers = touchMonitor.currentFingerCount()
+            let fingers = touchMonitor.currentActiveFingerCount()
 
             if fingers == 2 {
                 // Two-finger click -> right click. If macOS already delivered
