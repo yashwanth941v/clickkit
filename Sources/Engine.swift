@@ -7,7 +7,7 @@ import IOKit
 /// Every public method is called on the main thread.
 final class Engine: @unchecked Sendable {
     let touchMonitor = TouchMonitor.shared
-    let eventTap: RightClickTap
+    let clickTap: ClickTap
 
     private let debugLogging = ProcessInfo.processInfo.environment["TFRC_DEBUG"] == "1"
 
@@ -20,11 +20,12 @@ final class Engine: @unchecked Sendable {
     private var wakeToken: NSObjectProtocol?
     private var resignToken: NSObjectProtocol?
     private var activeToken: NSObjectProtocol?
+    private var focusToken: NSObjectProtocol?
     private var deviceNotifyPort: IONotificationPortRef?
     private var deviceIterator: io_iterator_t = 0
 
     init() {
-        eventTap = RightClickTap(touchMonitor: touchMonitor)
+        clickTap = ClickTap(touchMonitor: touchMonitor)
     }
 
     // MARK: - Lifecycle
@@ -38,11 +39,12 @@ final class Engine: @unchecked Sendable {
         // letting the Mac sleep normally.
         activity = ProcessInfo.processInfo.beginActivity(
             options: [.userInitiatedAllowingIdleSystemSleep],
-            reason: "Process two-finger mouse clicks"
+            reason: "Process two-finger right clicks and three-finger middle clicks"
         )
 
         observeWorkspace()
         observeDeviceAttach()
+        updateFocusedApp()
         touchMonitor.start()
     }
 
@@ -52,9 +54,9 @@ final class Engine: @unchecked Sendable {
         guard started, sessionActive else { return }
 
         if granted {
-            eventTap.start()
+            clickTap.start()
         } else {
-            eventTap.stop()
+            clickTap.stop()
         }
     }
 
@@ -106,12 +108,12 @@ final class Engine: @unchecked Sendable {
             log("restarting listeners")
         }
 
-        eventTap.stop()
+        clickTap.stop()
         touchMonitor.stop()
         touchMonitor.start()
 
         if isAccessibilityGranted {
-            eventTap.start()
+            clickTap.start()
         }
     }
 
@@ -143,6 +145,19 @@ final class Engine: @unchecked Sendable {
         ) { [weak self] _ in
             self?.sessionBecameActive()
         }
+
+        focusToken = center.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.updateFocusedApp()
+        }
+    }
+
+    /// Tracks the frontmost app for the "Ignore <App>" middle-click setting.
+    private func updateFocusedApp() {
+        Config.shared.focusedBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
     }
 
     /// Fast user switching: stop listening while this user's session is in the
@@ -153,7 +168,7 @@ final class Engine: @unchecked Sendable {
         sessionActive = false
         restartTimer?.invalidate()
         restartTimer = nil
-        eventTap.stop()
+        clickTap.stop()
         touchMonitor.stop()
         if debugLogging {
             log("session resigned active, listeners stopped")

@@ -1,0 +1,233 @@
+import Foundation
+import CoreGraphics
+
+/// Rewrites mouse clicks in place before any app sees them:
+/// - exactly two fingers down + click -> right click
+/// - configured number of fingers down + click -> middle click
+///
+/// Three-finger middle click behavior is adapted from MiddleClick
+/// (https://github.com/artginzburg/MiddleClick), GPL-3.0.
+///
+/// There is no polling and no synthetic click for physical clicks: the
+/// original mouse-down event is changed from left/right to the target button
+/// inside the event tap callback, so the click arrives with the same timing
+/// as a normal click.
+final class ClickTap {
+    private enum Conversion {
+        case right
+        case middle
+    }
+
+    private enum Phase {
+        case down
+        case dragged
+        case up
+    }
+
+    private let touchMonitor: TouchMonitor
+    private let debugLogging = ProcessInfo.processInfo.environment["TFRC_DEBUG"] == "1"
+
+    private var eventTap: CFMachPort?
+    private var runLoopSource: CFRunLoopSource?
+
+    /// In-flight converted click. Only touched from the tap callback, which
+    /// runs on the main run loop.
+    private var conversion: Conversion?
+
+    private(set) var isRunning = false
+
+    private static let eventMask: CGEventMask = {
+        let types: [CGEventType] = [
+            .leftMouseDown, .leftMouseDragged, .leftMouseUp,
+            .rightMouseDown, .rightMouseDragged, .rightMouseUp,
+        ]
+        var mask: CGEventMask = 0
+        for type in types {
+            mask |= CGEventMask(1) << CGEventMask(type.rawValue)
+        }
+        return mask
+    }()
+
+    init(touchMonitor: TouchMonitor) {
+        self.touchMonitor = touchMonitor
+    }
+
+    /// Must be called on the main thread.
+    @discardableResult
+    func start() -> Bool {
+        dispatchPrecondition(condition: .onQueue(.main))
+
+        if eventTap != nil {
+            return true
+        }
+
+        guard let tap = CGEvent.tapCreate(
+            tap: .cghidEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: Self.eventMask,
+            callback: { _, type, event, userInfo in
+                guard let userInfo else {
+                    return Unmanaged.passUnretained(event)
+                }
+                let controller = Unmanaged<ClickTap>
+                    .fromOpaque(userInfo)
+                    .takeUnretainedValue()
+                return controller.handle(type: type, event: event)
+            },
+            userInfo: Unmanaged.passUnretained(self).toOpaque()
+        ) else {
+            log("Could not create event tap (Accessibility permission missing?)")
+            return false
+        }
+
+        guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) else {
+            CFMachPortInvalidate(tap)
+            log("Could not create run loop source for event tap")
+            return false
+        }
+
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+
+        eventTap = tap
+        runLoopSource = source
+        conversion = nil
+        isRunning = true
+
+        if debugLogging {
+            log("event tap started")
+        }
+        return true
+    }
+
+    /// Must be called on the main thread.
+    func stop() {
+        dispatchPrecondition(condition: .onQueue(.main))
+
+        guard let tap = eventTap else { return }
+
+        CGEvent.tapEnable(tap: tap, enable: false)
+        if let source = runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        }
+        CFMachPortInvalidate(tap)
+
+        eventTap = nil
+        runLoopSource = nil
+        conversion = nil
+        isRunning = false
+
+        if debugLogging {
+            log("event tap stopped")
+        }
+    }
+
+    private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent> {
+        // macOS disables a tap if it ever thinks the callback stalled. Revive
+        // it immediately so the gestures do not silently stop working.
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            conversion = nil
+            if let eventTap {
+                CGEvent.tapEnable(tap: eventTap, enable: true)
+            }
+            if debugLogging {
+                log("event tap was disabled by the system, re-enabled")
+            }
+            return Unmanaged.passUnretained(event)
+        }
+
+        let passThrough = Unmanaged.passUnretained(event)
+        let config = Config.shared.snapshot()
+        guard !config.isPaused else {
+            conversion = nil
+            return passThrough
+        }
+
+        switch type {
+        case .leftMouseDown, .rightMouseDown:
+            conversion = nil
+
+            let fingers = touchMonitor.currentFingerCount()
+
+            if fingers == 2 {
+                // Two-finger click -> right click. If macOS already delivered
+                // a right click (secondary click enabled), let it pass as is.
+                if type == .leftMouseDown {
+                    conversion = .right
+                    rewrite(event, as: .right, phase: .down)
+                    if debugLogging {
+                        log("converted left click -> right click")
+                    }
+                }
+            } else if matchesMiddleFingers(fingers, config: config), !isIgnored(config) {
+                conversion = .middle
+                touchMonitor.noteNaturalMiddleClick()
+                rewrite(event, as: .middle, phase: .down)
+                if debugLogging {
+                    let source = type == .leftMouseDown ? "left" : "right"
+                    log("converted \(source) click -> middle click")
+                }
+            }
+
+        case .leftMouseDragged, .rightMouseDragged:
+            if let conversion {
+                rewrite(event, as: conversion, phase: .dragged)
+            }
+
+        case .leftMouseUp, .rightMouseUp:
+            if let conversion {
+                self.conversion = nil
+                rewrite(event, as: conversion, phase: .up)
+            }
+
+        default:
+            break
+        }
+
+        return passThrough
+    }
+
+    private func matchesMiddleFingers(_ fingers: Int, config: Config.Snapshot) -> Bool {
+        if config.allowMoreFingers {
+            return fingers >= config.middleClickFingers
+        }
+        return fingers == config.middleClickFingers
+    }
+
+    private func isIgnored(_ config: Config.Snapshot) -> Bool {
+        guard let focused = config.focusedBundleID else { return false }
+        return config.ignoredAppBundles.contains(focused)
+    }
+
+    /// Rewrites a mouse event in place into the equivalent right-button or
+    /// middle-button event. MiddleClick uses the same technique for middle click.
+    private func rewrite(_ event: CGEvent, as target: Conversion, phase: Phase) {
+        let type: CGEventType
+        let button: Int64
+
+        switch (target, phase) {
+        case (.right, .down):
+            type = .rightMouseDown
+            button = Int64(CGMouseButton.right.rawValue)
+        case (.right, .dragged):
+            type = .rightMouseDragged
+            button = Int64(CGMouseButton.right.rawValue)
+        case (.right, .up):
+            type = .rightMouseUp
+            button = Int64(CGMouseButton.right.rawValue)
+        case (.middle, .down):
+            type = .otherMouseDown
+            button = Int64(CGMouseButton.center.rawValue)
+        case (.middle, .dragged):
+            type = .otherMouseDragged
+            button = Int64(CGMouseButton.center.rawValue)
+        case (.middle, .up):
+            type = .otherMouseUp
+            button = Int64(CGMouseButton.center.rawValue)
+        }
+
+        event.type = type
+        event.setIntegerValueField(.mouseEventButtonNumber, value: button)
+    }
+}

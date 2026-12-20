@@ -4,8 +4,9 @@ import CoreFoundation
 // Minimal Swift shims for the private MultitouchSupport.framework SPI.
 //
 // This is the same touch source MiddleClick uses to recognize fingers on the
-// Magic Mouse / trackpad surface. Only the finger count is read here; touch
-// coordinates are never inspected, stored, or logged.
+// Magic Mouse / trackpad surface. Only the finger count and, when tap-to-click
+// is enabled, the summed normalized touch positions during the current gesture
+// are read here. Nothing is stored, logged, or sent anywhere.
 
 typealias MTFrameCallback = @convention(c) (
     _ device: UnsafeRawPointer?,
@@ -14,6 +15,37 @@ typealias MTFrameCallback = @convention(c) (
     _ timestamp: Double,
     _ frame: Int32
 ) -> Void
+
+// Prefix of the MTTouch struct from MultitouchSupport; layout verified to
+// match the framework's C struct (size 96, normalizedVector at offset 32).
+struct MTPoint {
+    var x: Float
+    var y: Float
+}
+
+struct MTVector {
+    var position: MTPoint
+    var velocity: MTPoint
+}
+
+struct MTTouch {
+    var frame: Int32
+    var timestamp: Double
+    var identifier: Int32
+    var stage: Int32
+    var fingerID: Int32
+    var handID: Int32
+    var normalizedVector: MTVector
+    var total: Float
+    var pressure: Float
+    var angle: Float
+    var majorAxis: Float
+    var minorAxis: Float
+    var absoluteVector: MTVector
+    var unknown14: Int32
+    var unknown15: Int32
+    var density: Float
+}
 
 @_silgen_name("MTDeviceCreateList")
 func MTDeviceCreateList() -> Unmanaged<CFMutableArray>?

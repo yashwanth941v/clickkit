@@ -9,6 +9,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var isAccessibilityGranted = false
     private var statusMenuItem: NSMenuItem!
     private var permissionMenuItem: NSMenuItem!
+    private var fingerItems: [NSMenuItem] = []
+    private var allowMoreFingersMenuItem: NSMenuItem!
+    private var tapToClickMenuItem: NSMenuItem!
+    private var ignoreAppMenuItem: NSMenuItem!
     private var pauseMenuItem: NSMenuItem!
     private var launchAtLoginMenuItem: NSMenuItem!
 
@@ -38,10 +42,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let button = statusItem.button {
             let symbol = NSImage(
                 systemSymbolName: "computermouse.fill",
-                accessibilityDescription: "Two-finger right click"
+                accessibilityDescription: "TwoFingerRightClick"
             ) ?? NSImage(
                 systemSymbolName: "computermouse",
-                accessibilityDescription: "Two-finger right click"
+                accessibilityDescription: "TwoFingerRightClick"
             )
             symbol?.isTemplate = true
             if let symbol {
@@ -65,6 +69,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         )
         permissionMenuItem.target = self
         menu.addItem(permissionMenuItem)
+
+        menu.addItem(.separator())
+
+        // Middle-click options, mirroring MiddleClick's settings.
+        let middleClickItem = NSMenuItem(title: "Middle Click", action: nil, keyEquivalent: "")
+        let middleClickMenu = NSMenu()
+        for fingerCount in Config.fingerRange {
+            let item = NSMenuItem(
+                title: "\(fingerCount) Fingers",
+                action: #selector(selectMiddleClickFingers(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.tag = fingerCount
+            middleClickMenu.addItem(item)
+            fingerItems.append(item)
+        }
+        middleClickMenu.addItem(.separator())
+
+        allowMoreFingersMenuItem = NSMenuItem(
+            title: "Allow More Fingers",
+            action: #selector(toggleAllowMoreFingers),
+            keyEquivalent: ""
+        )
+        allowMoreFingersMenuItem.target = self
+        middleClickMenu.addItem(allowMoreFingersMenuItem)
+        middleClickItem.submenu = middleClickMenu
+        menu.addItem(middleClickItem)
+
+        tapToClickMenuItem = NSMenuItem(
+            title: "Tap to Click",
+            action: #selector(toggleTapToClick),
+            keyEquivalent: ""
+        )
+        tapToClickMenuItem.target = self
+        menu.addItem(tapToClickMenuItem)
+
+        ignoreAppMenuItem = NSMenuItem(
+            title: "Ignore Focused App",
+            action: #selector(toggleIgnoredApp),
+            keyEquivalent: ""
+        )
+        ignoreAppMenuItem.target = self
+        menu.addItem(ignoreAppMenuItem)
 
         menu.addItem(.separator())
 
@@ -110,20 +158,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refreshMenu() {
+        let config = Config.shared.snapshot()
+
         if isAccessibilityGranted {
-            statusMenuItem.title = engine.eventTap.isPaused
-                ? "Paused: two-finger click acts as left click"
-                : "Two-finger click = right click"
+            if config.isPaused {
+                statusMenuItem.title = "Paused: clicks act normally"
+                statusItem.button?.appearsDisabled = true
+            } else {
+                statusMenuItem.title = statusTitle(for: config)
+                statusItem.button?.appearsDisabled = false
+            }
             permissionMenuItem.isHidden = true
-            statusItem.button?.appearsDisabled = engine.eventTap.isPaused
         } else {
             statusMenuItem.title = "Accessibility permission needed"
             permissionMenuItem.isHidden = false
             statusItem.button?.appearsDisabled = true
         }
 
-        pauseMenuItem.title = engine.eventTap.isPaused ? "Resume" : "Pause"
+        for item in fingerItems {
+            item.state = item.tag == config.middleClickFingers ? .on : .off
+        }
+        allowMoreFingersMenuItem.state = config.allowMoreFingers ? .on : .off
+        tapToClickMenuItem.state = config.tapToClick ? .on : .off
+        let fingerLabel = "\(config.middleClickFingers)\(config.allowMoreFingers ? "+" : "")"
+        tapToClickMenuItem.title = "Tap to Click (\(fingerLabel) Fingers)"
+
+        pauseMenuItem.title = config.isPaused ? "Resume" : "Pause"
         launchAtLoginMenuItem.state = launchAtLoginEnabled ? .on : .off
+
+        let focused = NSWorkspace.shared.frontmostApplication
+        let focusedName = focused?.localizedName ?? "Focused App"
+        ignoreAppMenuItem.title = "Ignore \(focusedName)"
+        if let bundleID = focused?.bundleIdentifier {
+            ignoreAppMenuItem.isEnabled = true
+            ignoreAppMenuItem.state = config.ignoredAppBundles.contains(bundleID) ? .on : .off
+        } else {
+            ignoreAppMenuItem.isEnabled = false
+            ignoreAppMenuItem.state = .off
+        }
+    }
+
+    private func statusTitle(for config: Config.Snapshot) -> String {
+        let fingers = "\(config.middleClickFingers)\(config.allowMoreFingers ? "+" : "")"
+        return "2 fingers = right click · \(fingers) fingers = middle click"
     }
 
     private var launchAtLoginEnabled: Bool {
@@ -145,8 +222,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         SystemPermissions.openAccessibilitySettings()
     }
 
+    @objc private func selectMiddleClickFingers(_ sender: NSMenuItem) {
+        Config.shared.middleClickFingers = sender.tag
+        refreshMenu()
+    }
+
+    @objc private func toggleAllowMoreFingers() {
+        Config.shared.allowMoreFingers.toggle()
+        refreshMenu()
+    }
+
+    @objc private func toggleTapToClick() {
+        Config.shared.tapToClick.toggle()
+        refreshMenu()
+    }
+
+    @objc private func toggleIgnoredApp() {
+        guard let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return }
+        Config.shared.toggleIgnoredApp(bundleID)
+        refreshMenu()
+    }
+
     @objc private func togglePause() {
-        engine.eventTap.isPaused.toggle()
+        Config.shared.isPaused.toggle()
         refreshMenu()
     }
 
