@@ -14,114 +14,169 @@ Install **ClickKit**, a tiny macOS menu bar utility that adds:
 - **Dock quit:** middle-click or three-finger tap a running app's Dock icon to quit it; hold Option to force quit (on by default).
 - **Finder windows:** middle-click a Finder window or the Finder Dock icon to close all Finder windows (off by default).
 
-The app is a menu bar-only (`LSUIElement`) SwiftUI + AppKit app. It requires Accessibility permission to rewrite clicks, which a human must grant in System Settings. Everything else is scriptable.
+ClickKit is a menu bar-only (`LSUIElement`) SwiftUI + AppKit app. Accessibility permission can only be granted by a human in System Settings; everything else is scriptable.
 
 ## Supported environment
 
-- macOS 14 or newer (tested on macOS 27.3 arm64; `build.sh` targets the host architecture, so Intel Macs build x86_64 as well, though Intel hardware is untested).
-- Xcode Command Line Tools (`swiftc`, `codesign`, `xcrun`, `python3`).
-- Full Xcode is optional: it provides `actool` for rebuilding the Icon Composer Liquid Glass icon (`Resources/AppIcon.icon`); otherwise `build.sh` uses the checked-in `Resources/AppIcon.icns`.
-- A logged-in GUI session for the app to show its menu bar panel and System Settings prompts.
+- macOS 14 or newer (tested on macOS 27.3 arm64; release DMG is universal arm64 + x86_64).
+- Prebuilt DMG: no Xcode Command Line Tools or `git` needed.
+- Source install: Xcode Command Line Tools (`swiftc`, `codesign`, `xcrun`, `python3`); full Xcode optional for the Icon Composer Liquid Glass icon via `actool`.
+- A logged-in GUI session for the menu bar, System Settings prompts, and Accessibility grant.
 
 ## Agent install procedure
 
-Run these steps in order from a shell on the target Mac.
+### 1. Prefer the prebuilt DMG
 
-1. **Preflight**
+Download the latest release from:
 
-   ```sh
-   uname -s
-   sw_vers -productVersion
-   xcode-select -p
-   command -v swiftc codesign python3
-   ```
+`https://github.com/yashwanth941v/clickkit/releases/latest/download/ClickKit.dmg`
 
-   If `xcode-select -p` fails, run `xcode-select --install` yourself, tell the user to approve the system installer dialog, and wait until the tools are available. Do not claim success without the tools.
+```sh
+TMP="$(mktemp -d)"
+DMG="$TMP/ClickKit.dmg"
+curl -fL https://github.com/yashwanth941v/clickkit/releases/latest/download/ClickKit.dmg -o "$DMG"
 
-2. **Get the repo**
+MOUNT="$TMP/mount"
+mkdir -p "$MOUNT"
+hdiutil attach -nobrowse -readonly -mountpoint "$MOUNT" "$DMG" >/dev/null
 
-   ```sh
-   git clone https://github.com/yashwanth941v/clickkit.git
-   cd clickkit
-   ```
+if [ -w /Applications ]; then APP_DIR="/Applications"; else APP_DIR="$HOME/Applications"; mkdir -p "$APP_DIR"; fi
+APP="$APP_DIR/ClickKit.app"
 
-   If already in a checkout, just `cd` into it and `git pull --ff-only`.
+pkill -x ClickKit >/dev/null 2>&1 || true
+sleep 0.5
+rm -rf "$APP"
+ditto "$MOUNT/ClickKit.app" "$APP"
 
-3. **Install and launch**
+hdiutil detach "$MOUNT" >/dev/null
+rm -rf "$TMP"
+open "$APP"
+```
 
-   ```sh
-   ./install.sh
-   ```
+**Gatekeeper / Open Anyway:** ClickKit is currently ad-hoc signed and not notarized. macOS may warn that it cannot verify the developer. Do not strip quarantine, bypass Gatekeeper, or alter security settings on the user's behalf. Explain to the user that ClickKit is built from the public source in this repo under GPL-3.0 and published on GitHub Releases, so the warning only means Apple has not notarized this build yet. Ask them to allow it:
 
-   `install.sh` is non-interactive, idempotent, and safe to re-run. It builds `ClickKit.app`, stops any running copy, installs to `/Applications/ClickKit.app` (or `~/Applications/ClickKit.app` if `/Applications` is not writable), launches it, and opens the Accessibility settings pane. Pass `--no-open-settings` if the user does not want System Settings opened automatically.
+1. Move ClickKit to Applications first (the steps above do that).
+2. Open ClickKit, click **Done** if macOS blocks it.
+3. Open **System Settings > Privacy & Security**, click **Open Anyway**, and authenticate.
 
-4. **Human-only step: Accessibility permission**
+If the app opens without a warning, continue. Once installed, proceed to **Human-only step: Accessibility permission** below.
 
-   Tell the user to enable ClickKit:
+### 2. Or build from source (only if needed or requested)
 
-   - **macOS 26/27:** System Settings > Privacy & Security > System & App Protection Override > add **ClickKit** with `+`, enable it, authenticate.
-   - **macOS 14/15:** System Settings > Privacy & Security > Accessibility > enable **ClickKit**, authenticate.
+Use this if the DMG is unavailable, the user asks for a source build, or the prebuilt app will not run.
 
-   ClickKit's panel also has an **Open System Settings…** button until access is granted. The app polls for permission and starts working automatically; no relaunch is needed.
+**Ask before installing developer tools.** Check first:
 
-   Poll the machine-readable status file until `"accessibilityGranted": true`:
+```sh
+uname -s
+sw_vers -productVersion
+xcode-select -p
+command -v swiftc codesign python3
+```
 
-   ```sh
-   cat "$HOME/Library/Application Support/ClickKit/status.json"
-   ```
+If `xcode-select -p` or `swiftc` fails, do **not** run `xcode-select --install` on your own. Ask the user first, for example:
 
-   Never claim permission was granted until that field is `true` (`./verify.sh` checks it). Do not attempt to edit TCC databases or grant Accessibility by script.
+> Building ClickKit from source needs Xcode Command Line Tools. May I install them? macOS will show an installer dialog you need to approve. Alternatively I can install the prebuilt DMG instead.
 
-5. **Conflicts (only if reported)**
+Only after the user explicitly agrees, run `xcode-select --install`, tell them to approve the system dialog, and wait until the tools exist. If they decline, use the DMG path or stop.
 
-   ClickKit reads (never writes) three macOS preferences and reports conflicts in `status.json` under `"conflicts"` and in the app's **Conflicting settings** callout/alert:
+Then get the repo and install:
 
-   | Conflict id | macOS setting | What the user should do |
-   | --- | --- | --- |
-   | `threeFingerDrag` | Accessibility > Pointer Control > Trackpad Options… > Dragging style: Three Finger Drag | Turn it off / pick another dragging style in System Settings, or turn off **Three-finger middle click** in ClickKit |
-   | `threeFingerTapLookUp` | Trackpad > More Gestures > Look up & data detectors: Tap with three fingers | Set it to **Tap with one finger** or **Off**, or turn off **Three-finger tap = middle click** in ClickKit |
-   | `magicMouseSecondaryClick` | Mouse > Secondary click | Turn **Secondary click** off in System Settings, or turn off **Two-finger right click (Magic Mouse)** in ClickKit |
+```sh
+mkdir -p "$HOME/Developer"
+if [ -d "$HOME/Developer/clickkit/.git" ]; then
+  git -C "$HOME/Developer/clickkit" pull --ff-only
+else
+  git clone https://github.com/yashwanth941v/clickkit.git "$HOME/Developer/clickkit"
+fi
+cd "$HOME/Developer/clickkit"
+./install.sh
+```
 
-   Only the user can change these in System Settings. The app's alert has an **Open System Settings** button for them. Re-check status after they change settings. `./verify.sh` fails while any conflict remains.
+`install.sh` is non-interactive, idempotent, and safe to re-run. It builds `ClickKit.app`, stops any running copy, installs to `/Applications/ClickKit.app` (or `~/Applications/ClickKit.app` if `/Applications` is not writable), launches it, and opens the Accessibility settings pane. Pass `--no-open-settings` if the user does not want System Settings opened automatically.
 
-6. **Optional preferences**
+## Human-only step: Accessibility permission
 
-   The user can toggle these in ClickKit's panel (defaults in parentheses):
+Tell the user to enable ClickKit:
 
-   - **Mouse & Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Three-finger tap = middle click (off), Ignore Magic Mouse edge fingers (on)
-   - **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Close all Finder windows on middle-click (off by default)
-   - **Below the Dock section (no heading):** Auto-hide menu bar icon (off; hides the icon 10 s after closing the panel and launching ClickKit again reveals it while the engine keeps running), Launch at login (off unless already registered; a human click in the panel is the simplest way; do not silently add login items)
+- **macOS 26/27:** System Settings > Privacy & Security > System & App Protection Override > add **ClickKit** with `+`, enable it, authenticate.
+- **macOS 14/15:** System Settings > Privacy & Security > Accessibility > enable **ClickKit**, authenticate.
 
-   For headless changes, preferences live under `com.yashwanth.clickkit`:
+ClickKit's panel also has an **Open System Settings…** button until access is granted. The app polls for permission and starts working automatically; no relaunch is needed.
 
-   ```sh
-   defaults write com.yashwanth.clickkit threeFingerTapEnabled -bool true
-   defaults write com.yashwanth.clickkit autoHideMenuBarIcon -bool true
-   defaults write com.yashwanth.clickkit edgeSafeAreaEnabled -bool false
-   defaults write com.yashwanth.clickkit dockQuitEnabled -bool true
-   defaults write com.yashwanth.clickkit dockForceQuitEnabled -bool true
-   defaults write com.yashwanth.clickkit closeFinderWindowsOnMiddleClick -bool true
-   ```
+Poll the status file until `"accessibilityGranted": true`:
 
-   The app reads toggle changes in the panel immediately; `edgeMargin` (default `0.05`, clamped `0...0.25`, Magic Mouse only) is read at launch. Quit and reopen ClickKit after editing defaults directly, for example `pkill -x ClickKit && open /Applications/ClickKit.app`.
+```sh
+cat "$HOME/Library/Application Support/ClickKit/status.json"
+```
 
-7. **Verify**
+Never claim permission was granted until that field is `true`. Do not attempt to edit TCC databases or grant Accessibility by script.
 
-   ```sh
-   ./verify.sh
-   ```
+## Conflicts (only if reported)
 
-   It must exit 0. Checks: app installed, signature valid, bundle id/version, running process, status file present, Accessibility granted, no conflicting settings. `verify.sh` also prints gesture toggles, auto-hide state, and launch-at-login state.
+ClickKit reads (never writes) three macOS preferences and reports conflicts in `status.json` under `"conflicts"` and in the app's **Conflicting settings** callout/alert:
 
-8. **Physical smoke test (ask the user)**
+| Conflict id | macOS setting | What the user should do |
+| --- | --- | --- |
+| `threeFingerDrag` | Accessibility > Pointer Control > Trackpad Options… > Dragging style: Three Finger Drag | Turn it off / pick another dragging style in System Settings, or turn off **Three-finger middle click** in ClickKit |
+| `threeFingerTapLookUp` | Trackpad > More Gestures > Look up & data detectors: Tap with three fingers | Set it to **Tap with one finger** or **Off**, or turn off **Three-finger tap = middle click** in ClickKit |
+| `magicMouseSecondaryClick` | Mouse > Secondary click | Turn **Secondary click** off in System Settings, or turn off **Two-finger right click (Magic Mouse)** in ClickKit |
 
-   An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to try:
+Only the user can change these in System Settings. The app's alert has an **Open System Settings** button for them. Re-check status after they change settings. `./verify.sh` fails while any conflict remains.
 
-   - Magic Mouse: one-finger click = left click, two-finger click = right click, three-finger click = middle click.
-   - Trackpad: two-finger click stays native; three-finger click = middle click; if Three-finger tap = middle click is on, three-finger tap = middle click.
-   - Dock: open a disposable app, then middle-click its Dock icon; it quits. Hold Option while middle-clicking to force quit. Three-finger tap quits a Dock icon only when Three-finger tap = middle click is also on.
-   - Finder: with a Finder window open, middle-click anywhere in the window or on Finder's own Dock icon; all Finder windows close, Finder stays running with its Dock dot, and middle-clicking Finder's Dock icon never quits Finder (only when Close all Finder windows on middle-click is on).
-   - If Auto-hide menu bar icon is on: open the panel, close it, wait 10 s (icon hides), run `open -a ClickKit` or launch the app again (icon returns), and confirm gestures still work while hidden.
+## Optional preferences
+
+The user can toggle these in ClickKit's panel (defaults in parentheses):
+
+- **Mouse & Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Three-finger tap = middle click (off), Ignore Magic Mouse edge fingers (on)
+- **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Close all Finder windows on middle-click (off by default)
+- **Below the Dock section (no heading):** Auto-hide menu bar icon (off; hides the icon 10 s after closing the panel and launching ClickKit again reveals it while the engine keeps running), Launch at login (off unless already registered; a human click in the panel is the simplest way; do not silently add login items)
+
+For headless changes, preferences live under `com.yashwanth.clickkit`:
+
+```sh
+defaults write com.yashwanth.clickkit threeFingerTapEnabled -bool true
+defaults write com.yashwanth.clickkit autoHideMenuBarIcon -bool true
+defaults write com.yashwanth.clickkit edgeSafeAreaEnabled -bool false
+defaults write com.yashwanth.clickkit dockQuitEnabled -bool true
+defaults write com.yashwanth.clickkit dockForceQuitEnabled -bool true
+defaults write com.yashwanth.clickkit closeFinderWindowsOnMiddleClick -bool true
+```
+
+The app reads toggle changes in the panel immediately; `edgeMargin` (default `0.05`, clamped `0...0.25`, Magic Mouse only) is read at launch. Quit and reopen ClickKit after editing defaults directly, for example `pkill -x ClickKit && open /Applications/ClickKit.app`.
+
+## Verify
+
+If you have the repo checkout and tools, run:
+
+```sh
+./verify.sh
+```
+
+It must exit 0. Checks: app installed, signature valid, bundle id/version, running process, status file present, Accessibility granted, no conflicting settings. `verify.sh` also prints gesture toggles, auto-hide state, and launch-at-login state.
+
+For a DMG-only install without the repo/tools, verify manually:
+
+```sh
+pgrep -x ClickKit
+ls -l "/Applications/ClickKit.app/Contents/MacOS/ClickKit" 2>/dev/null || ls -l "$HOME/Applications/ClickKit.app/Contents/MacOS/ClickKit"
+STATUS="$HOME/Library/Application Support/ClickKit/status.json"
+cat "$STATUS"
+/usr/bin/plutil -extract accessibilityGranted raw -o - "$STATUS"
+/usr/bin/plutil -extract conflicts json -o - "$STATUS"
+```
+
+`accessibilityGranted` must be `true` and `conflicts` must be `[]`.
+
+## Physical smoke test (ask the user)
+
+An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to try:
+
+- Magic Mouse: one-finger click = left click, two-finger click = right click, three-finger click = middle click.
+- Trackpad: two-finger click stays native; three-finger click = middle click; if Three-finger tap = middle click is on, three-finger tap = middle click.
+- Dock: open a disposable app, then middle-click its Dock icon; it quits. Hold Option while middle-clicking to force quit. Three-finger tap quits a Dock icon only when Three-finger tap = middle click is also on.
+- Finder: with a Finder window open, middle-click anywhere in the window or on Finder's own Dock icon; all Finder windows close, Finder stays running with its Dock dot, and middle-clicking Finder's Dock icon never quits Finder (only when Close all Finder windows on middle-click is on).
+- If Auto-hide menu bar icon is on: open the panel, close it, wait 10 s (icon hides), run `open -a ClickKit` or launch the app again (icon returns), and confirm gestures still work while hidden.
 
 ## Status file
 
@@ -151,8 +206,8 @@ Run these steps in order from a shell on the target Mac.
 
 ## Useful commands
 
-- Rebuild and reinstall: `./install.sh --no-open-settings`
-- Verify: `./verify.sh`
+- Rebuild and reinstall from source: `./install.sh --no-open-settings`
+- Verify from source: `./verify.sh`
 - Open the settings pane: `open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"`
 - Stop: `pkill -x ClickKit`
 - Start / reveal hidden icon: `open -a /Applications/ClickKit.app`
@@ -173,20 +228,23 @@ Run these steps in order from a shell on the target Mac.
 
 ## Failure handling
 
-- `error: swiftc/codesign not found` or `xcode-select -p` fails: install Xcode Command Line Tools and retry.
-- `ClickKit.app not found in /Applications or ~/Applications`: run `./install.sh` from the repo root.
-- `Accessibility permission is not granted yet`: the user has not enabled ClickKit in System Settings yet; guide them to the pane and re-run `./verify.sh`. On macOS 27 it is **System & App Protection Override**, not the old Accessibility list.
-- `conflicting macOS settings are enabled`: guide the user through the conflict table above and re-run `./verify.sh`.
+- `xcode-select -p` fails or `swiftc` missing: do not install tools silently. Ask the user first (or switch to the DMG); after explicit approval run `xcode-select --install` and wait for them to approve the system dialog.
+- Gatekeeper blocks the downloaded DMG app: explain that ClickKit is built from this public repo and not notarized yet; guide the user to move it to Applications, open it, click Done, then **System Settings > Privacy & Security > Open Anyway**.
+- `ClickKit.app not found in /Applications or ~/Applications`: use the DMG steps or run `./install.sh` from the repo root.
+- `Accessibility permission is not granted yet`: guide the user to System Settings. On macOS 27 it is **System & App Protection Override**, not the old Accessibility list.
+- `conflicting macOS settings are enabled`: guide the user through the conflict table above.
 - `status file missing`: the app is not running or was not launched from `/Applications/ClickKit.app`; run `open /Applications/ClickKit.app` and retry.
-- `code signature invalid`: reinstall with `./install.sh`. If the user built locally with ad-hoc signing, re-grant Accessibility after rebuilds.
+- `code signature invalid`: reinstall with the DMG or `./install.sh`. If the user built locally with ad-hoc signing, re-grant Accessibility after rebuilds.
 - Icon hidden after enabling Auto-hide: run `open -a /Applications/ClickKit.app` to reveal it; the process stays running.
 
 ## Do not do
 
+- Do not run `xcode-select --install` or any other system installer without asking the user first and getting explicit approval.
+- Do not bypass Gatekeeper, strip quarantine from the downloaded app/DMG, or change security settings; explain the warning and let the user choose **Open Anyway**.
 - Do not grant Accessibility by editing TCC databases or copying files into TCC directories; only the user can approve it in System Settings.
 - Do not change the user's Trackpad, Mouse, or Accessibility gesture preferences directly; tell them what to turn off and let System Settings do it.
 - Do not enable Launch at login behind the user's back.
 - Do not delete unrelated apps, preferences, or login items.
-- Do not claim the app is working until `./verify.sh` exits 0 and the user confirms the physical gestures.
+- Do not claim the app is working until verification passes (status shows Accessibility granted and no conflicts) and the user confirms the physical gestures.
 - Do not remove or rewrite `LICENSE`, `AGENTS.md`, or the GPL-3.0 credits in `README.md`. ClickKit adapts GPL-3.0 code from MiddleClick and MiddleQuit; any public binary distribution must keep the corresponding source available under GPL-3.0 with those notices intact.
 - Use `sudo` only if the user explicitly approves and `/Applications` is not writable (prefer installing to `~/Applications` instead).
