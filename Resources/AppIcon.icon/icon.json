@@ -2,22 +2,45 @@
   "features": [
     "refractivity"
   ],
-  "fill": {
-    "linear-gradient": [
-      "extended-srgb:0.29804,0.27059,0.93725,1.00000",
-      "extended-srgb:0.12941,0.10980,0.49020,1.00000"
-    ],
-    "orientation": {
-      "start": {
-        "x": 0.5,
-        "y": 1.0
-      },
-      "stop": {
-        "x": 0.5,
-        "y": 0.0
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.29804,0.27059,0.93725,1.00000",
+          "extended-srgb:0.12941,0.10980,0.49020,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 1.0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 0.0
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.29804,0.27059,0.93725,1.00000",
+          "extended-srgb:0.12941,0.10980,0.49020,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 1.0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 0.0
+          }
+        }
       }
     }
-  },
+  ],
   "groups": [
     {
       "blend-mode": "normal",
