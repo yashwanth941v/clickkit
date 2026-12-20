@@ -61,3 +61,9 @@ func MTDeviceStart(_ device: UnsafeRawPointer, _ runMode: Int32)
 
 @_silgen_name("MTDeviceStop")
 func MTDeviceStop(_ device: UnsafeRawPointer)
+
+@_silgen_name("MTDeviceGetDeviceID")
+func MTDeviceGetDeviceID(_ device: UnsafeRawPointer, _ deviceID: UnsafeMutablePointer<UInt64>) -> Int32
+
+@_silgen_name("MTDeviceIsBuiltIn")
+func MTDeviceIsBuiltIn(_ device: UnsafeRawPointer) -> Bool

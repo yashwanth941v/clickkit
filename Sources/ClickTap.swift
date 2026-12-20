@@ -143,11 +143,13 @@ final class ClickTap {
         case .leftMouseDown, .rightMouseDown:
             conversion = nil
 
-            let fingers = touchMonitor.currentActiveFingerCount()
+            let touchState = touchMonitor.currentTouchState()
+            let fingers = touchState.activeFingerCount
 
-            if fingers == 2, config.rightClickEnabled {
-                // Two-finger click -> right click. If macOS already delivered
-                // a right click (secondary click enabled), let it pass as is.
+            if touchState.kind == .mouse, fingers == 2, config.rightClickEnabled {
+                // Two-finger click -> right click (Magic Mouse only; trackpads
+                // keep macOS's native secondary-click behavior). If macOS
+                // already delivered a right click, let it pass as is.
                 if type == .leftMouseDown {
                     conversion = .right
                     rewrite(event, as: .right, phase: .down)
@@ -157,6 +159,7 @@ final class ClickTap {
                 }
             } else if fingers == 3, config.middleClickEnabled {
                 conversion = .middle
+                touchMonitor.noteNaturalMiddleClick()
                 rewrite(event, as: .middle, phase: .down)
                 if debugLogging {
                     let source = type == .leftMouseDown ? "left" : "right"

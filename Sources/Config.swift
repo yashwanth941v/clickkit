@@ -11,6 +11,7 @@ final class Config: @unchecked Sendable {
     struct Snapshot {
         var rightClickEnabled: Bool
         var middleClickEnabled: Bool
+        var threeFingerTapEnabled: Bool
         var edgeSafeAreaEnabled: Bool
         var edgeMargin: Float
     }
@@ -18,13 +19,14 @@ final class Config: @unchecked Sendable {
     private enum Keys {
         static let rightClickEnabled = "rightClickEnabled"
         static let middleClickEnabled = "middleClickEnabled"
+        static let threeFingerTapEnabled = "threeFingerTapEnabled"
         static let edgeSafeAreaEnabled = "edgeSafeAreaEnabled"
         static let edgeMargin = "edgeMargin"
     }
 
-    /// Default outer band (fraction of the surface on each side) ignored when
-    /// counting fingers, so a finger resting on the curved edge does not turn
-    /// a single-finger click into a two-finger right click.
+    /// Default outer band (fraction of the Magic Mouse surface on each side)
+    /// ignored when counting fingers, so a finger resting on the curved edge
+    /// does not turn a single-finger click into a two-finger right click.
     static let defaultEdgeMargin: Float = 0.05
 
     private let defaults: UserDefaults
@@ -41,6 +43,7 @@ final class Config: @unchecked Sendable {
         state = Snapshot(
             rightClickEnabled: Self.storedBool(forKey: Keys.rightClickEnabled, default: true),
             middleClickEnabled: Self.storedBool(forKey: Keys.middleClickEnabled, default: true),
+            threeFingerTapEnabled: Self.storedBool(forKey: Keys.threeFingerTapEnabled, default: false),
             edgeSafeAreaEnabled: Self.storedBool(forKey: Keys.edgeSafeAreaEnabled, default: true),
             edgeMargin: min(0.25, max(0.0, storedEdgeMargin))
         )
@@ -74,6 +77,16 @@ final class Config: @unchecked Sendable {
             state.middleClickEnabled = newValue
             lock.unlock()
             defaults.set(newValue, forKey: Keys.middleClickEnabled)
+        }
+    }
+
+    var threeFingerTapEnabled: Bool {
+        get { snapshot().threeFingerTapEnabled }
+        set {
+            lock.lock()
+            state.threeFingerTapEnabled = newValue
+            lock.unlock()
+            defaults.set(newValue, forKey: Keys.threeFingerTapEnabled)
         }
     }
 
