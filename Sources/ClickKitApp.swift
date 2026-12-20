@@ -36,8 +36,7 @@ struct MenuBarLabel: View {
     private static let dimmedIcon = icon(dimmed: true)
 
     private static func icon(dimmed: Bool) -> NSImage {
-        let symbol = NSImage(systemSymbolName: "computermouse.fill", accessibilityDescription: "ClickKit")
-            ?? NSImage(systemSymbolName: "computermouse", accessibilityDescription: "ClickKit")
+        let symbol = NSImage(systemSymbolName: "cursorarrow", accessibilityDescription: "ClickKit")
             ?? NSImage()
         let config = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
         let sized = symbol.withSymbolConfiguration(config) ?? symbol

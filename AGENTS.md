@@ -156,7 +156,7 @@ Run these steps in order from a shell on the target Mac.
 - `uninstall.sh` - remove app, preferences, status file, login item, TCC entry
 - `build.sh` - compile Swift sources, compile Icon Composer icon (or fallback `.icns`), sign
 - `Sources/` - SwiftUI menu bar app (`ClickKitApp`, `ClickKitPanel`, `ClickKitModel`) + engine/tap/touch/config/conflict detection
-- `Resources/AppIcon.icon` - Icon Composer document (Liquid Glass mouse glyph)
+- `Resources/AppIcon.icon` - Icon Composer document (`cursorarrow` SF Symbol glass glyph on slate)
 - `Resources/AppIcon.icns` - checked-in fallback icon for Command Line Tools-only builds
 - `Resources/Info.plist` - bundle metadata
 

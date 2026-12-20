@@ -39,7 +39,7 @@ Then grant Accessibility permission when prompted:
 - **macOS 26/27:** System Settings > Privacy & Security > System & App Protection Override > add **ClickKit** with `+`, enable it, authenticate.
 - **macOS 14/15:** System Settings > Privacy & Security > Accessibility > enable **ClickKit**, authenticate.
 
-ClickKit polls for permission and starts working immediately after it is granted. Then open the menu bar icon (a mouse glyph). If a conflicting macOS gesture setting is enabled, ClickKit shows a native alert explaining what to turn off.
+ClickKit polls for permission and starts working immediately after it is granted. Then open the menu bar icon (a pointer glyph, SF Symbol `cursorarrow`). If a conflicting macOS gesture setting is enabled, ClickKit shows a native alert explaining what to turn off.
 
 ### Build and install manually
 
@@ -64,7 +64,7 @@ open /Applications/ClickKit.app
 
 Clicking the menu bar icon opens a compact 320pt Liquid Glass panel:
 
-- **Header:** SF Symbol `computermouse.fill`, app name, and a one-line summary of the active gestures (or "Accessibility access needed" / "All gestures are off").
+- **Header:** SF Symbol `cursorarrow`, app name, and a one-line summary of the active gestures (or "Accessibility access needed" / "All gestures are off").
 - **Allow Accessibility access** callout with **Open System Settings…** until permission is granted.
 - **Conflicting settings** callout with **Review…** when a conflicting macOS setting is detected.
 - **Gesture checkboxes:**
@@ -78,7 +78,7 @@ Clicking the menu bar icon opens a compact 320pt Liquid Glass panel:
   - Launch at login
 - **Quit ClickKit** full-width capsule button.
 
-All controls are native SwiftUI checkboxes/buttons with the system window material; the only SF Symbols are the header mouse glyph and the permission/conflict callout icons. The menu bar label is a template SF Symbol that dims through its alpha channel when permission is missing or both gestures are off.
+All controls are native SwiftUI checkboxes/buttons with the system window material; the only SF Symbols are the header pointer glyph (`cursorarrow`) and the permission/conflict callout icons. The menu bar label is a template `cursorarrow` SF Symbol that dims through its alpha channel when permission is missing or both gestures are off.
 
 ## Gestures
 
@@ -186,7 +186,7 @@ Example lines: `touch device 0: trackpad`, `touch device 1: mouse`, `converted l
 - `Sources/SystemPermissions.swift`, `Sources/AccessibilityMonitor.swift` - Accessibility trust check/polling and settings URL
 - `Sources/Log.swift` - stderr logger
 - `Resources/Info.plist` - agent app (`LSUIElement`) bundle metadata
-- `Resources/AppIcon.icon` - Icon Composer document (`computermouse.fill` glass glyph on an indigo gradient)
+- `Resources/AppIcon.icon` - Icon Composer document (`cursorarrow` SF Symbol glass glyph on an understated slate gradient; same colors in light and dark)
 - `Resources/AppIcon.icns` - checked-in fallback icon for CLT-only builds
 - `build.sh` - compiles Swift, compiles the Icon Composer document with `actool` (or falls back to `.icns`), signs the bundle into `build/`
 - `install.sh`, `verify.sh`, `uninstall.sh` - agent-friendly installation, verification, and cleanup

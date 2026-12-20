@@ -37,7 +37,7 @@ struct ClickKitPanel: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Image(systemName: "computermouse.fill")
+            Image(systemName: "cursorarrow")
                 .font(.system(size: 24))
                 .foregroundStyle(model.iconDimmed ? Color.secondary : Color.accentColor)
                 .symbolRenderingMode(.hierarchical)
