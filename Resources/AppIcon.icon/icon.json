@@ -32,7 +32,7 @@
           "image-name": "computermouse.fill.png",
           "name": "computermouse.fill",
           "position": {
-            "scale": 1.0,
+            "scale": 0.72,
             "translation-in-points": [
               0,
               0
