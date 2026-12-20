@@ -17,45 +17,88 @@ struct TouchState {
 /// Tracks fingers on each MultitouchSupport device separately, because Magic
 /// Mouse and trackpad get different treatment:
 /// - Magic Mouse: edge-filtered finger count drives optional two-finger right
-///   click, three-finger middle click, and optional three-finger tap.
+///   click, three-finger middle click, and touch gestures.
 /// - Trackpad: fingers are counted natively (no edge filtering, no right-click
 ///   conversion; macOS System Settings own two-finger right click). ClickKit
-///   only adds middle click via three-finger click and optional three-finger tap.
+///   only adds middle click and Dock quitting.
 ///
 /// The private framework delivers frame callbacks on background threads. The
 /// event tap reads the latest active device state on the main thread, so all
 /// state here is lock-protected.
 ///
-/// The touch-frame pipeline, middle-click recognition, and tap gesture logic
-/// are adapted from MiddleClick (https://github.com/artginzburg/MiddleClick),
-/// GPL-3.0. Only finger counts and normalized touch positions (for the Magic
-/// Mouse edge band and, when enabled, the current tap gesture) are inspected
-/// in memory. Nothing is stored, logged, or sent anywhere.
+/// The touch-frame pipeline and middle-click recognition are adapted from
+/// MiddleClick (https://github.com/artginzburg/MiddleClick), GPL-3.0. The
+/// per-contact three-finger tap recognizer is adapted from MiddleQuit
+/// (https://github.com/LoopyDev/MiddleQuit), Copyright (C) 2025-2026 LoopyDev,
+/// GPL-3.0. Only finger counts and normalized touch positions are inspected
+/// transiently in memory. Nothing is stored, logged, or sent anywhere.
 final class TouchMonitor: @unchecked Sendable {
     static let shared = TouchMonitor()
+
+    private struct TapContact {
+        var id: Int32
+        var x: Float
+        var y: Float
+    }
+
+    /// Per-contact tap state: tracks each finger's origin id so finger reordering
+    /// or a swipe cancels the tap, and requires exactly three contacts at peak.
+    private struct ThreeFingerTapState {
+        static let maxDuration: Double = 0.35
+        static let maxTravel: Float = 0.06
+
+        var startTime: Double?
+        var origins: [TapContact] = []
+        var peakCount = 0
+        var cancelled = false
+
+        mutating func cancel() {
+            cancelled = true
+        }
+
+        mutating func reset() {
+            startTime = nil
+            origins.removeAll(keepingCapacity: true)
+            peakCount = 0
+            cancelled = false
+        }
+
+        mutating func update(contacts: [TapContact], time: Double) -> Bool {
+            guard !contacts.isEmpty else {
+                defer { reset() }
+                guard let start = startTime else { return false }
+                return !cancelled && peakCount == 3 && time - start <= Self.maxDuration
+            }
+
+            if startTime == nil {
+                startTime = time
+            }
+            if contacts.count > peakCount {
+                peakCount = contacts.count
+            }
+            for contact in contacts {
+                if let index = origins.firstIndex(where: { $0.id == contact.id }) {
+                    let dx = contact.x - origins[index].x
+                    let dy = contact.y - origins[index].y
+                    if dx * dx + dy * dy > Self.maxTravel * Self.maxTravel {
+                        cancelled = true
+                    }
+                } else {
+                    origins.append(contact)
+                }
+            }
+            return false
+        }
+    }
 
     private struct DeviceState {
         let kind: TouchDeviceKind
         var rawCount: Int32 = 0
         var activeCount: Int32 = 0
-
-        // Optional three-finger tap tracking, guarded by TouchMonitor.lock.
-        var touchStartTime: Date?
-        var maybeMiddleClick = false
-        var pos1: SIMD2<Float> = .zero
-        var pos2: SIMD2<Float> = .zero
-
-        mutating func resetTap() {
-            touchStartTime = nil
-            maybeMiddleClick = false
-            pos1 = .zero
-            pos2 = .zero
-        }
+        var tap = ThreeFingerTapState()
     }
 
-    // MiddleClick's default tap thresholds: 300 ms and 0.05 summed normalized distance.
-    private static let maxTapDuration: TimeInterval = 0.3
-    private static let maxTapDistance: Float = 0.05
+    private static let touchingStages: ClosedRange<Int32> = 3...5
 
     private let lock = NSLock()
     private var devices: [UInt: DeviceState] = [:]
@@ -63,19 +106,19 @@ final class TouchMonitor: @unchecked Sendable {
     private var latestKind: TouchDeviceKind?
     private var latestRawCount: Int32 = 0
     private var latestActiveCount: Int32 = 0
-    private var lastEmulatedMiddleClickTime: Date?
-    private var naturalMiddleClickLastTime: Date?
+    private var threeFingerTapHandler: (() -> Void)?
 
     private let debugLogging = ProcessInfo.processInfo.environment["CLICKKIT_DEBUG"] == "1"
 
     // Main-thread state only.
     private var deviceList: CFMutableArray?
 
-    private lazy var frameCallback: MTFrameCallback = { device, touches, numberOfTouches, _, _ in
+    private lazy var frameCallback: MTFrameCallback = { device, touches, numberOfTouches, timestamp, _ in
         TouchMonitor.shared.handleFrame(
             device: device,
             touches: touches,
-            numberOfTouches: numberOfTouches
+            numberOfTouches: numberOfTouches,
+            timestamp: timestamp
         )
     }
 
@@ -92,15 +135,29 @@ final class TouchMonitor: @unchecked Sendable {
         )
     }
 
-    /// Records that a physical click was converted to a middle click, so the
-    /// finger lift that follows is not also treated as a three-finger tap.
-    func noteNaturalMiddleClick() {
+    /// Called on the main thread once when a three-finger tap is recognized.
+    func setThreeFingerTapHandler(_ handler: @escaping () -> Void) {
         lock.lock()
-        naturalMiddleClickLastTime = Date()
+        threeFingerTapHandler = handler
+        lock.unlock()
+    }
+
+    /// Cancels an in-progress tap when a physical three-finger click was turned
+    /// into a middle click, so lifting the fingers does not also count as a tap.
+    func cancelThreeFingerTap() {
+        lock.lock()
+        if let key = activeDeviceKey, var state = devices[key] {
+            state.tap.cancel()
+            devices[key] = state
+        }
         lock.unlock()
     }
 
     // MARK: - Touch frames
+
+    private func shouldTrackTap(_ config: Config.Snapshot) -> Bool {
+        (config.middleClickEnabled && config.threeFingerTapEnabled) || config.dockQuitEnabled
+    }
 
     /// Counts touches whose center lies inside the active area of the Magic
     /// Mouse. Only called for mouse devices; trackpads always count natively.
@@ -126,17 +183,35 @@ final class TouchMonitor: @unchecked Sendable {
         return active
     }
 
+    private func tapContacts(
+        touches: UnsafeRawPointer?,
+        numberOfTouches: Int32
+    ) -> [TapContact] {
+        guard let touches, numberOfTouches > 0 else { return [] }
+        let buffer = touches.assumingMemoryBound(to: MTTouch.self)
+        var contacts: [TapContact] = []
+        contacts.reserveCapacity(min(Int(numberOfTouches), 5))
+        for index in 0..<Int(numberOfTouches) {
+            let touch = buffer[index]
+            guard Self.touchingStages.contains(touch.stage) else { continue }
+            let position = touch.normalizedVector.position
+            contacts.append(TapContact(id: touch.identifier, x: position.x, y: position.y))
+        }
+        return contacts
+    }
+
     private func handleFrame(
         device: UnsafeRawPointer?,
         touches: UnsafeRawPointer?,
-        numberOfTouches: Int32
+        numberOfTouches: Int32,
+        timestamp: Double
     ) {
         guard let device else { return }
         let key = UInt(bitPattern: device)
         let config = Config.shared.snapshot()
-        let now = Date()
-        var emulateTap = false
+        var tapped = false
         var debugMessage: String?
+        var tapHandler: (() -> Void)?
 
         lock.lock()
         guard var state = devices[key] else {
@@ -159,15 +234,11 @@ final class TouchMonitor: @unchecked Sendable {
         state.rawCount = numberOfTouches
         state.activeCount = activeCount
 
-        if config.middleClickEnabled && config.threeFingerTapEnabled {
-            emulateTap = processTap(
-                state: &state,
-                touches: touches,
-                numberOfTouches: numberOfTouches,
-                now: now
-            )
+        if shouldTrackTap(config) {
+            let contacts = tapContacts(touches: touches, numberOfTouches: numberOfTouches)
+            tapped = state.tap.update(contacts: contacts, time: timestamp)
         } else {
-            state.resetTap()
+            state.tap.reset()
         }
 
         if (numberOfTouches > 0 && previousRaw == 0) || activeDeviceKey == nil {
@@ -190,112 +261,20 @@ final class TouchMonitor: @unchecked Sendable {
             let kindName = state.kind == .mouse ? "mouse" : "trackpad"
             debugMessage = "\(kindName) fingers: \(numberOfTouches) active: \(activeCount)"
         }
+        if tapped {
+            tapHandler = threeFingerTapHandler
+        }
         lock.unlock()
 
         if let debugMessage, debugLogging {
             log(debugMessage)
         }
-        if emulateTap {
+        if tapped, let tapHandler {
             if debugLogging {
-                log("emulated middle click (three-finger tap)")
+                log("three-finger tap")
             }
-            postMiddleClick()
+            DispatchQueue.main.async(execute: tapHandler)
         }
-    }
-
-    /// Caller must hold `lock`. Returns true when a three-finger tap finished
-    /// on this frame and a synthetic middle click should be posted.
-    /// Mirrors MiddleClick's tap distance and timing logic, fixed to 3 fingers.
-    private func processTap(
-        state: inout DeviceState,
-        touches: UnsafeRawPointer?,
-        numberOfTouches: Int32,
-        now: Date
-    ) -> Bool {
-        if numberOfTouches == 0 {
-            guard let startTime = state.touchStartTime else { return false }
-            let elapsed = now.timeIntervalSince(startTime)
-            state.touchStartTime = nil
-
-            let moved = state.pos1.x != 0 || state.pos1.y != 0
-            let delta = abs(state.pos1.x - state.pos2.x) + abs(state.pos1.y - state.pos2.y)
-            guard moved, elapsed <= Self.maxTapDuration, delta < Self.maxTapDistance else { return false }
-
-            if let natural = naturalMiddleClickLastTime,
-               now.timeIntervalSince(natural) <= Self.maxTapDuration * 0.75 {
-                return false
-            }
-            if let lastEmulated = lastEmulatedMiddleClickTime,
-               now.timeIntervalSince(lastEmulated) < Self.maxTapDuration * 0.3 {
-                return false
-            }
-            lastEmulatedMiddleClickTime = now
-            return true
-        }
-
-        if state.touchStartTime == nil {
-            state.touchStartTime = now
-            state.maybeMiddleClick = true
-            state.pos1 = .zero
-            state.pos2 = .zero
-        } else if state.maybeMiddleClick, let startTime = state.touchStartTime,
-                  now.timeIntervalSince(startTime) > Self.maxTapDuration {
-            state.maybeMiddleClick = false
-        }
-
-        let fingersQua: Int32 = 3
-        if numberOfTouches < fingersQua {
-            return false
-        }
-        if numberOfTouches > fingersQua {
-            state.maybeMiddleClick = false
-            state.pos1 = .zero
-            return false
-        }
-        guard let touches else { return false }
-
-        if state.maybeMiddleClick {
-            state.pos1 = .zero
-        } else {
-            state.pos2 = .zero
-        }
-
-        let buffer = touches.assumingMemoryBound(to: MTTouch.self)
-        var sum = SIMD2<Float>.zero
-        for index in 0..<Int(fingersQua) {
-            let position = buffer[index].normalizedVector.position
-            sum += SIMD2<Float>(position.x, position.y)
-        }
-
-        if state.maybeMiddleClick {
-            state.pos1 += sum
-        } else {
-            state.pos2 += sum
-        }
-
-        if state.maybeMiddleClick {
-            state.pos2 = state.pos1
-            state.maybeMiddleClick = false
-        }
-        return false
-    }
-
-    /// Posts a synthetic middle click at the pointer location for tap-to-click.
-    private func postMiddleClick() {
-        guard let location = CGEvent(source: nil)?.location else { return }
-        let button = CGMouseButton.center
-        CGEvent(
-            mouseEventSource: nil,
-            mouseType: .otherMouseDown,
-            mouseCursorPosition: location,
-            mouseButton: button
-        )?.post(tap: .cghidEventTap)
-        CGEvent(
-            mouseEventSource: nil,
-            mouseType: .otherMouseUp,
-            mouseCursorPosition: location,
-            mouseButton: button
-        )?.post(tap: .cghidEventTap)
     }
 
     // MARK: - Device classification
@@ -432,8 +411,6 @@ final class TouchMonitor: @unchecked Sendable {
         latestKind = nil
         latestRawCount = 0
         latestActiveCount = 0
-        lastEmulatedMiddleClickTime = nil
-        naturalMiddleClickLastTime = nil
         lock.unlock()
     }
 }

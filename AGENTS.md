@@ -11,6 +11,8 @@ Install **ClickKit**, a tiny macOS menu bar utility that adds:
 - Optional three-finger tap for middle click (off by default)
 - Optional Magic Mouse edge safe area so a finger resting on the edge does not turn a single-finger click into a right click (on by default, Magic Mouse only)
 - Optional auto-hide menu bar icon: hides the icon 10 seconds after the panel closes; launching ClickKit again brings it back while the app keeps running.
+- **Dock quit:** middle-click or three-finger tap a running app's Dock icon to quit it; hold Option to force quit (on by default).
+- **Finder windows:** middle-click a Finder window to close all Finder windows (off by default; enabled on the original install Mac).
 
 The app is a menu bar-only (`LSUIElement`) SwiftUI + AppKit app. It requires Accessibility permission to rewrite clicks, which a human must grant in System Settings. Everything else is scriptable.
 
@@ -77,7 +79,7 @@ Run these steps in order from a shell on the target Mac.
    | Conflict id | macOS setting | What the user should do |
    | --- | --- | --- |
    | `threeFingerDrag` | Accessibility > Pointer Control > Trackpad Options… > Dragging style: Three Finger Drag | Turn it off / pick another dragging style in System Settings, or turn off **Three-finger middle click** in ClickKit |
-   | `threeFingerTapLookUp` | Trackpad > More Gestures > Look up & data detectors: Tap with three fingers | Set it to **Tap with one finger** or **Off**, or turn off **Three-finger tap** in ClickKit |
+   | `threeFingerTapLookUp` | Trackpad > More Gestures > Look up & data detectors: Tap with three fingers | Set it to **Tap with one finger** or **Off**, or turn off **Three-finger tap** / **Quit apps from the Dock** in ClickKit |
    | `magicMouseSecondaryClick` | Mouse > Secondary click | Turn **Secondary click** off in System Settings, or turn off **Two-finger right click** in ClickKit |
 
    Only the user can change these in System Settings. The app's alert has an **Open System Settings** button for them. Re-check status after they change settings. `./verify.sh` fails while any conflict remains.
@@ -87,6 +89,8 @@ Run these steps in order from a shell on the target Mac.
    The user can toggle these in ClickKit's panel (defaults in parentheses):
 
    - **Ignore Magic Mouse edge fingers** (on)
+   - **Quit apps from the Dock** (on) and **Force quit with Option** (on)
+   - **Close Finder windows on middle click** (off by default; enabled on the original install Mac)
    - **Auto-hide menu bar icon** (off): hides the icon 10 s after closing the panel; launching ClickKit again reveals it; the engine keeps running in the background.
    - **Launch at login** (off unless already registered). A human click in the panel is the simplest way; do not silently add login items.
 
@@ -96,6 +100,9 @@ Run these steps in order from a shell on the target Mac.
    defaults write com.yashwanth.clickkit threeFingerTapEnabled -bool true
    defaults write com.yashwanth.clickkit autoHideMenuBarIcon -bool true
    defaults write com.yashwanth.clickkit edgeSafeAreaEnabled -bool false
+   defaults write com.yashwanth.clickkit dockQuitEnabled -bool true
+   defaults write com.yashwanth.clickkit dockForceQuitEnabled -bool true
+   defaults write com.yashwanth.clickkit closeFinderWindowsOnMiddleClick -bool true
    ```
 
    The app reads toggle changes in the panel immediately; `edgeMargin` (default `0.05`, clamped `0...0.25`, Magic Mouse only) is read at launch. Quit and reopen ClickKit after editing defaults directly, for example `pkill -x ClickKit && open /Applications/ClickKit.app`.
@@ -114,6 +121,8 @@ Run these steps in order from a shell on the target Mac.
 
    - Magic Mouse: one-finger click = left click, two-finger click = right click, three-finger click = middle click.
    - Trackpad: two-finger click stays native; three-finger click = middle click; if Three-finger tap is on, three-finger tap = middle click.
+   - Dock: open a disposable app, then middle-click (or three-finger tap) its Dock icon; it quits. Hold Option while middle-clicking to force quit.
+   - Finder: with a Finder window open, middle-click anywhere in the window; all Finder windows close (only when Close Finder windows on middle click is on).
    - If Auto-hide menu bar icon is on: open the panel, close it, wait 10 s (icon hides), run `open -a ClickKit` or launch the app again (icon returns), and confirm gestures still work while hidden.
 
 ## Status file
@@ -126,7 +135,10 @@ Run these steps in order from a shell on the target Mac.
   "autoHideMenuBarIcon": false,
   "build": "3",
   "bundleIdentifier": "com.yashwanth.clickkit",
+  "closeFinderWindowsOnMiddleClick": false,
   "conflicts": [],
+  "dockForceQuitEnabled": true,
+  "dockQuitEnabled": true,
   "edgeSafeAreaEnabled": true,
   "iconVisible": true,
   "launchAtLogin": true,
@@ -135,7 +147,7 @@ Run these steps in order from a shell on the target Mac.
   "rightClickEnabled": true,
   "threeFingerTapEnabled": false,
   "updatedAt": "2026-12-20T11:00:00Z",
-  "version": "2.2.0"
+  "version": "2.3.0"
 }
 ```
 
@@ -155,7 +167,7 @@ Run these steps in order from a shell on the target Mac.
 - `verify.sh` - automated checks and status report
 - `uninstall.sh` - remove app, preferences, status file, login item, TCC entry
 - `build.sh` - compile Swift sources, compile Icon Composer icon (or fallback `.icns`), sign
-- `Sources/` - SwiftUI menu bar app (`ClickKitApp`, `ClickKitPanel`, `ClickKitModel`) + engine/tap/touch/config/conflict detection
+- `Sources/` - SwiftUI menu bar app (`ClickKitApp`, `ClickKitPanel`, `ClickKitModel`), engine/taps/touch/config/conflict detection, and `DockQuit.swift` (Dock-tile middle-click quit / Finder-window close all)
 - `Resources/AppIcon.icon` - Icon Composer document (`cursorarrow` SF Symbol glass glyph on slate)
 - `Resources/AppIcon.icns` - checked-in fallback icon for Command Line Tools-only builds
 - `Resources/Info.plist` - bundle metadata
@@ -177,4 +189,5 @@ Run these steps in order from a shell on the target Mac.
 - Do not enable Launch at login behind the user's back.
 - Do not delete unrelated apps, preferences, or login items.
 - Do not claim the app is working until `./verify.sh` exits 0 and the user confirms the physical gestures.
+- Do not remove or rewrite `LICENSE`, `AGENTS.md`, or the GPL-3.0 credits in `README.md`. ClickKit adapts GPL-3.0 code from MiddleClick and MiddleQuit; any public binary distribution must keep the corresponding source available under GPL-3.0 with those notices intact.
 - Use `sudo` only if the user explicitly approves and `/Applications` is not writable (prefer installing to `~/Applications` instead).

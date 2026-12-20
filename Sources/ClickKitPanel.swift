@@ -22,6 +22,8 @@ struct ClickKitPanel: View {
                 }
                 gesturesSection
                 Divider()
+                dockAndFinderSection
+                Divider()
             }
 
             optionsSection
@@ -123,6 +125,25 @@ struct ClickKitPanel: View {
                 .disabled(!model.middleClickEnabled)
 
             Text("Two-finger right click and edge protection apply to Magic Mouse. Trackpad clicks stay native.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 2)
+        }
+        .toggleStyle(.checkbox)
+        .font(.callout)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+
+    private var dockAndFinderSection: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Toggle("Quit apps from the Dock", isOn: $model.dockQuitEnabled)
+            Toggle("Force quit with Option", isOn: $model.dockForceQuitEnabled)
+                .disabled(!model.dockQuitEnabled)
+            Toggle("Close Finder windows on middle click", isOn: $model.closeFinderWindowsOnMiddleClick)
+
+            Text("Middle-click or three-finger tap a Dock icon to quit; hold Option to force quit. Middle-clicking a Finder window closes all Finder windows.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

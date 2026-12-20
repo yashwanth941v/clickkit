@@ -159,7 +159,7 @@ final class ClickTap {
                 }
             } else if fingers == 3, config.middleClickEnabled {
                 conversion = .middle
-                touchMonitor.noteNaturalMiddleClick()
+                touchMonitor.cancelThreeFingerTap()
                 rewrite(event, as: .middle, phase: .down)
                 if debugLogging {
                     let source = type == .leftMouseDown ? "left" : "right"

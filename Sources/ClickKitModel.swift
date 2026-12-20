@@ -65,6 +65,32 @@ final class ClickKitModel {
         }
     }
 
+    var dockQuitEnabled: Bool {
+        didSet {
+            guard dockQuitEnabled != oldValue else { return }
+            Config.shared.dockQuitEnabled = dockQuitEnabled
+            updateMiddleClickActionsTap()
+            writeStatus()
+        }
+    }
+
+    var dockForceQuitEnabled: Bool {
+        didSet {
+            guard dockForceQuitEnabled != oldValue else { return }
+            Config.shared.dockForceQuitEnabled = dockForceQuitEnabled
+            writeStatus()
+        }
+    }
+
+    var closeFinderWindowsOnMiddleClick: Bool {
+        didSet {
+            guard closeFinderWindowsOnMiddleClick != oldValue else { return }
+            Config.shared.closeFinderWindowsOnMiddleClick = closeFinderWindowsOnMiddleClick
+            updateMiddleClickActionsTap()
+            writeStatus()
+        }
+    }
+
     // MARK: - Observable state
 
     private(set) var isAccessibilityGranted = false
@@ -75,6 +101,7 @@ final class ClickKitModel {
     // MARK: - Private state
 
     private let engine = Engine()
+    private let dockQuitter = DockQuitter()
     private var accessibilityMonitor: AccessibilityMonitor?
     private var hideTask: Task<Void, Never>?
     private var isPanelOpen = false
@@ -87,6 +114,9 @@ final class ClickKitModel {
         threeFingerTapEnabled = config.threeFingerTapEnabled
         edgeSafeAreaEnabled = config.edgeSafeAreaEnabled
         autoHideMenuBarIcon = config.autoHideMenuBarIcon
+        dockQuitEnabled = config.dockQuitEnabled
+        dockForceQuitEnabled = config.dockForceQuitEnabled
+        closeFinderWindowsOnMiddleClick = config.closeFinderWindowsOnMiddleClick
         launchAtLogin = Self.launchAtLoginEnabled
     }
 
@@ -127,6 +157,11 @@ final class ClickKitModel {
         guard !started else { return }
         started = true
 
+        TouchMonitor.shared.setThreeFingerTapHandler { [weak self] in
+            Task { @MainActor in
+                self?.handleThreeFingerTap()
+            }
+        }
         engine.start()
         refreshConflicts()
         launchAtLogin = Self.launchAtLoginEnabled
@@ -198,6 +233,32 @@ final class ClickKitModel {
         hideTask = nil
     }
 
+    private func updateMiddleClickActionsTap() {
+        let snapshot = Config.shared.snapshot()
+        engine.setMiddleClickActionsEnabled(snapshot.dockQuitEnabled || snapshot.closeFinderWindowsOnMiddleClick)
+    }
+
+    /// Called on the main thread when a three-finger tap finishes.
+    private func handleThreeFingerTap() {
+        let config = Config.shared.snapshot()
+        guard let point = CGEvent(source: nil)?.location else { return }
+
+        if config.middleClickEnabled && config.threeFingerTapEnabled {
+            // Flows through DockQuitTap so Dock tiles and Finder windows get
+            // their middle-click actions and everything else gets a middle click.
+            SyntheticClick.postMiddleClick(at: point)
+            return
+        }
+
+        guard config.dockQuitEnabled,
+              let action = DockQuitPolicy.action(
+                  for: CGEventSource.flagsState(.combinedSessionState),
+                  config: config
+              ),
+              let pid = dockQuitter.runningAppPID(at: point) else { return }
+        dockQuitter.quit(pid: pid, force: action == .forceQuit)
+    }
+
     // MARK: - Accessibility and conflicts
 
     private func accessibilityChanged(_ trusted: Bool) {
@@ -238,6 +299,9 @@ final class ClickKitModel {
             "threeFingerTapEnabled": threeFingerTapEnabled,
             "edgeSafeAreaEnabled": edgeSafeAreaEnabled,
             "autoHideMenuBarIcon": autoHideMenuBarIcon,
+            "dockQuitEnabled": dockQuitEnabled,
+            "dockForceQuitEnabled": dockForceQuitEnabled,
+            "closeFinderWindowsOnMiddleClick": closeFinderWindowsOnMiddleClick,
             "launchAtLogin": launchAtLogin,
             "conflicts": conflicts.map(\.rawValue),
             "updatedAt": ISO8601DateFormatter().string(from: Date())

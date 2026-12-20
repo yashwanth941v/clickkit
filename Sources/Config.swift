@@ -14,6 +14,9 @@ final class Config: @unchecked Sendable {
         var threeFingerTapEnabled: Bool
         var edgeSafeAreaEnabled: Bool
         var autoHideMenuBarIcon: Bool
+        var dockQuitEnabled: Bool
+        var dockForceQuitEnabled: Bool
+        var closeFinderWindowsOnMiddleClick: Bool
         var edgeMargin: Float
     }
 
@@ -23,6 +26,9 @@ final class Config: @unchecked Sendable {
         static let threeFingerTapEnabled = "threeFingerTapEnabled"
         static let edgeSafeAreaEnabled = "edgeSafeAreaEnabled"
         static let autoHideMenuBarIcon = "autoHideMenuBarIcon"
+        static let dockQuitEnabled = "dockQuitEnabled"
+        static let dockForceQuitEnabled = "dockForceQuitEnabled"
+        static let closeFinderWindowsOnMiddleClick = "closeFinderWindowsOnMiddleClick"
         static let edgeMargin = "edgeMargin"
     }
 
@@ -48,6 +54,9 @@ final class Config: @unchecked Sendable {
             threeFingerTapEnabled: Self.storedBool(forKey: Keys.threeFingerTapEnabled, default: false),
             edgeSafeAreaEnabled: Self.storedBool(forKey: Keys.edgeSafeAreaEnabled, default: true),
             autoHideMenuBarIcon: Self.storedBool(forKey: Keys.autoHideMenuBarIcon, default: false),
+            dockQuitEnabled: Self.storedBool(forKey: Keys.dockQuitEnabled, default: true),
+            dockForceQuitEnabled: Self.storedBool(forKey: Keys.dockForceQuitEnabled, default: true),
+            closeFinderWindowsOnMiddleClick: Self.storedBool(forKey: Keys.closeFinderWindowsOnMiddleClick, default: false),
             edgeMargin: min(0.25, max(0.0, storedEdgeMargin))
         )
     }
@@ -110,6 +119,36 @@ final class Config: @unchecked Sendable {
             state.autoHideMenuBarIcon = newValue
             lock.unlock()
             defaults.set(newValue, forKey: Keys.autoHideMenuBarIcon)
+        }
+    }
+
+    var dockQuitEnabled: Bool {
+        get { snapshot().dockQuitEnabled }
+        set {
+            lock.lock()
+            state.dockQuitEnabled = newValue
+            lock.unlock()
+            defaults.set(newValue, forKey: Keys.dockQuitEnabled)
+        }
+    }
+
+    var dockForceQuitEnabled: Bool {
+        get { snapshot().dockForceQuitEnabled }
+        set {
+            lock.lock()
+            state.dockForceQuitEnabled = newValue
+            lock.unlock()
+            defaults.set(newValue, forKey: Keys.dockForceQuitEnabled)
+        }
+    }
+
+    var closeFinderWindowsOnMiddleClick: Bool {
+        get { snapshot().closeFinderWindowsOnMiddleClick }
+        set {
+            lock.lock()
+            state.closeFinderWindowsOnMiddleClick = newValue
+            lock.unlock()
+            defaults.set(newValue, forKey: Keys.closeFinderWindowsOnMiddleClick)
         }
     }
 }

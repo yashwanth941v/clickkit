@@ -8,12 +8,14 @@ import IOKit
 final class Engine: @unchecked Sendable {
     let touchMonitor = TouchMonitor.shared
     let clickTap: ClickTap
+    let dockQuitTap = DockQuitTap()
 
     private let debugLogging = ProcessInfo.processInfo.environment["CLICKKIT_DEBUG"] == "1"
 
     private var started = false
     private var sessionActive = true
     private var isAccessibilityGranted = false
+    private var middleClickActionsEnabled = true
 
     private var restartTimer: Timer?
     private var activity: NSObjectProtocol?
@@ -41,6 +43,7 @@ final class Engine: @unchecked Sendable {
             reason: "Process two-finger right clicks and three-finger middle clicks"
         )
 
+        middleClickActionsEnabled = Config.shared.snapshot().dockQuitEnabled || Config.shared.snapshot().closeFinderWindowsOnMiddleClick
         observeWorkspace()
         observeDeviceAttach()
         touchMonitor.start()
@@ -53,8 +56,23 @@ final class Engine: @unchecked Sendable {
 
         if granted {
             clickTap.start()
+            if middleClickActionsEnabled {
+                dockQuitTap.start()
+            }
         } else {
             clickTap.stop()
+            dockQuitTap.stop()
+        }
+    }
+
+    func setMiddleClickActionsEnabled(_ enabled: Bool) {
+        dispatchPrecondition(condition: .onQueue(.main))
+        middleClickActionsEnabled = enabled
+        guard started, sessionActive, isAccessibilityGranted else { return }
+        if enabled {
+            dockQuitTap.start()
+        } else {
+            dockQuitTap.stop()
         }
     }
 
@@ -107,11 +125,15 @@ final class Engine: @unchecked Sendable {
         }
 
         clickTap.stop()
+        dockQuitTap.stop()
         touchMonitor.stop()
         touchMonitor.start()
 
         if isAccessibilityGranted {
             clickTap.start()
+            if middleClickActionsEnabled {
+                dockQuitTap.start()
+            }
         }
     }
 
@@ -154,6 +176,7 @@ final class Engine: @unchecked Sendable {
         restartTimer?.invalidate()
         restartTimer = nil
         clickTap.stop()
+        dockQuitTap.stop()
         touchMonitor.stop()
         if debugLogging {
             log("session resigned active, listeners stopped")

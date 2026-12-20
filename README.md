@@ -6,6 +6,8 @@ A tiny, lightweight macOS menu bar app that adds the gestures macOS does not giv
 - **Trackpad:** three-finger middle click only; right click, tap, and edge behavior stay native
 - Optional **Three-finger tap** for middle click (off by default)
 - **Ignore Magic Mouse edge fingers** (on by default; Magic Mouse only) so a finger resting on the curved edge does not turn a single-finger click into a right click
+- **Dock quit:** middle-click or three-finger tap a running app's Dock icon to quit it; hold Option to force quit (on by default)
+- **Finder windows:** middle-click a Finder window to close all Finder windows (off by default; enabled on the original install Mac)
 - **Auto-hide menu bar icon** (off by default): hides the icon 10 seconds after the panel closes; launching ClickKit again brings it back while the app keeps running in the background
 
 The app is a native SwiftUI + AppKit menu bar utility with a Liquid Glass panel, SF Symbols, and an Icon Composer app icon (light, dark, and tinted variants). No Dock icon, no windows, no network, no telemetry.
@@ -72,6 +74,11 @@ Clicking the menu bar icon opens a compact 320pt Liquid Glass panel:
   - Three-finger middle click
   - Three-finger tap (disabled while middle click is off; off by default)
   - Caption: "Two-finger right click and edge protection apply to Magic Mouse. Trackpad clicks stay native."
+- **Dock and Finder checkboxes:**
+  - Quit apps from the Dock
+  - Force quit with Option (disabled while Dock quit is off)
+  - Close Finder windows on middle click
+  - Caption explaining middle-click/three-finger tap Dock quit and Finder close-all.
 - **Options:**
   - Ignore Magic Mouse edge fingers
   - Auto-hide menu bar icon
@@ -92,7 +99,9 @@ All controls are native SwiftUI checkboxes/buttons with the system window materi
 
 - **Magic Mouse edge safe area (on by default):** fingers resting in the outer 5% band of the Magic Mouse touch surface on any side are ignored when counting fingers. A finger resting along the right edge no longer turns a single-finger click into a two-finger right click, and it does not break a two-finger or three-finger click either. Calibrated on a Magic Mouse where a resting edge finger sits at x≈0.99 while deliberate fingers stay between x≈0.15 and x≈0.91.
 - **Trackpad stays native:** ClickKit does not apply the edge safe area, does not convert two-finger clicks, and does not touch scroll/swipe gestures. Use System Settings > Trackpad for secondary click and edge behavior.
-- **Three-finger tap** mirrors MiddleClick's tap detection (300 ms maximum, 0.05 maximum summed normalized movement), fixed to three fingers. It is off by default because most users prefer a physical three-finger click.
+- **Three-finger tap** uses a per-contact recognizer (maximum 350 ms, maximum travel 0.06, exactly three contacts at peak, cancelled by a swipe or a physical click). It is off by default because most users prefer a physical three-finger click; when off, a three-finger tap still quits an app when it lands on a Dock icon while **Quit apps from the Dock** is on.
+- **Dock quit:** middle-clicking (or three-finger tapping/pressing, when converted to middle click) a running app's Dock icon quits it. Hold Option to force quit when **Force quit with Option** is on. The click is swallowed so the Dock never sees it. Dock folders, minimized windows, the Trash, and ambiguous duplicate running copies are ignored.
+- **Finder windows:** with **Close Finder windows on middle click** on, a plain middle click anywhere over a Finder window closes every Finder window via Accessibility. Off by default so middle-click folder/link actions in Finder keep working for new users.
 - **Auto-hide menu bar icon:** when enabled, the icon disappears 10 seconds after the panel closes (or after the app is reopened/revealed without opening the panel). While the panel is open the icon stays put. Launching ClickKit again (`open -a ClickKit`) reveals the icon; the listener keeps running in the background the entire time.
 
 ## Conflicting settings
@@ -102,7 +111,7 @@ ClickKit reads (never writes) the macOS settings that overlap with its gestures:
 | macOS setting | Where | Conflicts with | When ClickKit warns |
 | --- | --- | --- | --- |
 | **Use three finger drag** (`TrackpadThreeFingerDrag`) | Accessibility > Pointer Control > Trackpad Options… > Dragging style | Three-finger middle click | Three-finger middle click is on |
-| **Look up & data detectors: Tap with three fingers** (`TrackpadThreeFingerTapGesture`) | Trackpad > More Gestures | Three-finger tap | Three-finger middle click and Three-finger tap are both on |
+| **Look up & data detectors: Tap with three fingers** (`TrackpadThreeFingerTapGesture`) | Trackpad > More Gestures | Three-finger tap and Dock quit by three-finger tap | Three-finger middle click + Three-finger tap are on, or Quit apps from the Dock is on |
 | **Magic Mouse Secondary click** (`MouseButtonMode` not `OneButton`) | Mouse | Two-finger right click | Two-finger right click is on |
 
 How the prompt works:
@@ -122,6 +131,11 @@ How the prompt works:
   - Any supported device with three active fingers and Three-finger middle click on: rewrites left or right clicks in place to `otherMouseDown` with button number 2 (middle button), using the same technique as MiddleClick.
   - Trackpad with two fingers: left untouched, so macOS handles it natively.
   - There is no polling, no extra click, and no synthetic click for physical clicks: the event is converted before any app sees it, so added latency is effectively zero.
+- **Dock quit and Finder close:** a second lightweight session-level tap watches only middle-button down/up events (created only while Quit apps from the Dock or Close Finder windows on middle click is on). On a middle click it asks Accessibility for the element under the pointer:
+  - over a running app's Dock tile (application Dock item subrole, matched by bundle URL to a single running process): quits or force quits it and swallows the click and its matching up event;
+  - over a Finder window (an ancestor has the window role): closes all Finder windows via their Accessibility close buttons and swallows the click;
+  - anywhere else: passes the middle click through unchanged.
+  No Apple Events/Automation permission is needed; Accessibility is already granted to ClickKit.
 - **Self-healing:**
   - revives the event tap immediately if macOS disables it (`tapDisabledByTimeout`)
   - re-registers touch devices when an `AppleMultitouchDevice` attaches (for example Magic Mouse reconnects) and after sleep/wake
@@ -132,7 +146,8 @@ How the prompt works:
   - no polling loops for UI or auto-hide: auto-hide uses a single cancellable `Task.sleep` only when enabled and needed
   - Accessibility trust is checked once at launch, every 0.5 s until granted, then every 5 s
   - lazy SwiftUI panel: the window and views are only created while the panel is open
-  - typical footprint on macOS 27: about 50 MB physical footprint idle and 0-0.1% CPU when no fingers are touching; no Dock icon, no background timers beyond the permission check
+  - the Dock/Finder tap is event-driven and not even created unless one of its toggles is on
+  - typical footprint on macOS 27: about 16 MB physical footprint idle (about 50 MB after the panel has been opened) and 0% CPU idle; no Dock icon, no background timers beyond the permission check
 - **Quiet:** no Dock icon, no windows, no network, no telemetry. Just a menu bar icon.
 
 ## Requirements
@@ -146,7 +161,7 @@ How the prompt works:
 
 ## Advanced defaults
 
-Menu toggles are persisted under `com.yashwanth.clickkit` as `rightClickEnabled`, `middleClickEnabled`, `threeFingerTapEnabled`, `edgeSafeAreaEnabled`, and `autoHideMenuBarIcon`. The edge band width is read at launch; quit and reopen ClickKit after changing it.
+Menu toggles are persisted under `com.yashwanth.clickkit` as `rightClickEnabled`, `middleClickEnabled`, `threeFingerTapEnabled`, `edgeSafeAreaEnabled`, `autoHideMenuBarIcon`, `dockQuitEnabled`, `dockForceQuitEnabled`, and `closeFinderWindowsOnMiddleClick`. The edge band width is read at launch; quit and reopen ClickKit after changing it.
 
 ```sh
 # Outer fraction of the Magic Mouse touch surface ignored as the edge safe area on each side
@@ -182,6 +197,7 @@ Example lines: `touch device 0: trackpad`, `touch device 1: mouse`, `converted l
 - `Sources/Engine.swift` - lifecycle, wake/device/session notifications, self-healing restarts
 - `Sources/TouchMonitor.swift` - registers MultitouchSupport devices per kind; tracks finger counts, Magic Mouse edge filtering, and optional three-finger tap
 - `Sources/ClickTap.swift` - event tap; rewrites Magic Mouse two-finger clicks and three-finger clicks in place
+- `Sources/DockQuit.swift` - Dock-tile Accessibility lookup, middle-click Dock quit/force quit, Finder close-all windows, and the session tap that intercepts middle clicks
 - `Sources/Multitouch.swift` - minimal shims and touch layout for the private framework
 - `Sources/SystemPermissions.swift`, `Sources/AccessibilityMonitor.swift` - Accessibility trust check/polling and settings URL
 - `Sources/Log.swift` - stderr logger
@@ -195,9 +211,18 @@ Example lines: `touch device 0: trackpad`, `touch device 1: mouse`, `converted l
 
 ## Credits and license
 
-- Middle-click recognition, touch-frame tracking, tap gesture logic, and the in-place event-rewrite technique are adapted from [MiddleClick](https://github.com/artginzburg/MiddleClick) by Clément Beffa, Alex Galonsky, Carlos E. Hernandez, Pascâl Hartmann, Arthur Ginzburg, and contributors.
-- MiddleClick is licensed under the GNU General Public License v3.0. Because this project incorporates adapted code from it, this project is also licensed under **GPL-3.0**; see `LICENSE`.
-- The two-finger right-click feature, Magic Mouse-only edge safe area, device classification, conflict detection, SwiftUI panel, Icon Composer icon, lifecycle/self-healing code, and menu were written for this project.
+ClickKit is free software under the **GNU General Public License v3.0** (see `LICENSE`). Public binary distributions must keep the corresponding source available under GPL-3.0 with these notices intact.
+
+- Middle-click recognition, touch-frame tracking, and the in-place event-rewrite technique are adapted from [MiddleClick](https://github.com/artginzburg/MiddleClick) by Clément Beffa, Alex Galonsky, Carlos E. Hernandez, Pascâl Hartmann, Arthur Ginzburg, and contributors (GPL-3.0).
+- Dock-tile middle-click quit/force quit, the conservative Dock item lookup, and the per-contact three-finger tap recognizer are adapted from [MiddleQuit](https://github.com/LoopyDev/MiddleQuit), Copyright (C) 2025-2026 LoopyDev, licensed under GPL-3.0 or later. ClickKit uses its own name, icon, panel, and implementation; MiddleQuit's branding is not used.
+- MiddleQuit's Dock quit and Finder close-all behavior do not require any additional permission beyond Accessibility; ClickKit never modifies Trackpad, Mouse, or Accessibility gesture settings itself.
+- The two-finger right-click feature, Magic Mouse-only edge safe area, Finder middle-click close-all, device classification, conflict detection, SwiftUI panel, Icon Composer icon, lifecycle/self-healing code, and menu were written for this project.
+
+### Licensing notes for public release
+
+- Because MiddleClick and MiddleQuit are GPL-3.0 (MiddleQuit is GPL-3.0-or-later), a derivative that incorporates their code or is based on it must be distributed under GPL-3.0 with source and copyright notices. ClickKit already is; there is no separate "workaround" needed: keep this repo public with `LICENSE`, these credits, and tag releases so the binary and matching source stay together.
+- Do not use MiddleQuit's name, icon, or other trademarks for ClickKit; the functionality (quit apps by middle-clicking Dock icons, force quit with a modifier, three-finger tap) is fine to implement independently/with attribution.
+- If you ever want a permissive (non-GPL) ClickKit, the GPL-derived MiddleClick/MiddleQuit code would need to be replaced with independent implementations and permission from their authors.
 
 ## Uninstall
 
