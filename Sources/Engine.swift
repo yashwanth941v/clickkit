@@ -9,7 +9,7 @@ final class Engine: @unchecked Sendable {
     let touchMonitor = TouchMonitor.shared
     let clickTap: ClickTap
 
-    private let debugLogging = ProcessInfo.processInfo.environment["TFRC_DEBUG"] == "1"
+    private let debugLogging = ProcessInfo.processInfo.environment["CLICKKIT_DEBUG"] == "1"
 
     private var started = false
     private var sessionActive = true
@@ -20,7 +20,6 @@ final class Engine: @unchecked Sendable {
     private var wakeToken: NSObjectProtocol?
     private var resignToken: NSObjectProtocol?
     private var activeToken: NSObjectProtocol?
-    private var focusToken: NSObjectProtocol?
     private var deviceNotifyPort: IONotificationPortRef?
     private var deviceIterator: io_iterator_t = 0
 
@@ -44,7 +43,6 @@ final class Engine: @unchecked Sendable {
 
         observeWorkspace()
         observeDeviceAttach()
-        updateFocusedApp()
         touchMonitor.start()
     }
 
@@ -145,19 +143,6 @@ final class Engine: @unchecked Sendable {
         ) { [weak self] _ in
             self?.sessionBecameActive()
         }
-
-        focusToken = center.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.updateFocusedApp()
-        }
-    }
-
-    /// Tracks the frontmost app for the "Ignore <App>" middle-click setting.
-    private func updateFocusedApp() {
-        Config.shared.focusedBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
     }
 
     /// Fast user switching: stop listening while this user's session is in the

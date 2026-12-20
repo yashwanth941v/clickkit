@@ -2,16 +2,15 @@ import Foundation
 import CoreGraphics
 
 /// Rewrites mouse clicks in place before any app sees them:
-/// - exactly two fingers down + click -> right click
-/// - configured number of fingers down + click -> middle click
+/// - two fingers down + click -> right click
+/// - three fingers down + click -> middle click
 ///
-/// Three-finger middle click behavior is adapted from MiddleClick
+/// The middle-click technique is adapted from MiddleClick
 /// (https://github.com/artginzburg/MiddleClick), GPL-3.0.
 ///
-/// There is no polling and no synthetic click for physical clicks: the
-/// original mouse-down event is changed from left/right to the target button
-/// inside the event tap callback, so the click arrives with the same timing
-/// as a normal click.
+/// There is no polling and no synthetic click: the original mouse-down event
+/// is changed from left/right to the target button inside the event tap
+/// callback, so the click arrives with the same timing as a normal click.
 final class ClickTap {
     private enum Conversion {
         case right
@@ -25,7 +24,7 @@ final class ClickTap {
     }
 
     private let touchMonitor: TouchMonitor
-    private let debugLogging = ProcessInfo.processInfo.environment["TFRC_DEBUG"] == "1"
+    private let debugLogging = ProcessInfo.processInfo.environment["CLICKKIT_DEBUG"] == "1"
 
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -139,10 +138,6 @@ final class ClickTap {
 
         let passThrough = Unmanaged.passUnretained(event)
         let config = Config.shared.snapshot()
-        guard !config.isPaused else {
-            conversion = nil
-            return passThrough
-        }
 
         switch type {
         case .leftMouseDown, .rightMouseDown:
@@ -150,7 +145,7 @@ final class ClickTap {
 
             let fingers = touchMonitor.currentActiveFingerCount()
 
-            if fingers == 2 {
+            if fingers == 2, config.rightClickEnabled {
                 // Two-finger click -> right click. If macOS already delivered
                 // a right click (secondary click enabled), let it pass as is.
                 if type == .leftMouseDown {
@@ -160,9 +155,8 @@ final class ClickTap {
                         log("converted left click -> right click")
                     }
                 }
-            } else if matchesMiddleFingers(fingers, config: config), !isIgnored(config) {
+            } else if fingers == 3, config.middleClickEnabled {
                 conversion = .middle
-                touchMonitor.noteNaturalMiddleClick()
                 rewrite(event, as: .middle, phase: .down)
                 if debugLogging {
                     let source = type == .leftMouseDown ? "left" : "right"
@@ -186,18 +180,6 @@ final class ClickTap {
         }
 
         return passThrough
-    }
-
-    private func matchesMiddleFingers(_ fingers: Int, config: Config.Snapshot) -> Bool {
-        if config.allowMoreFingers {
-            return fingers >= config.middleClickFingers
-        }
-        return fingers == config.middleClickFingers
-    }
-
-    private func isIgnored(_ config: Config.Snapshot) -> Bool {
-        guard let focused = config.focusedBundleID else { return false }
-        return config.ignoredAppBundles.contains(focused)
     }
 
     /// Rewrites a mouse event in place into the equivalent right-button or

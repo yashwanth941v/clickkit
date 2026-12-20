@@ -7,15 +7,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var accessibilityMonitor: AccessibilityMonitor?
 
     private var isAccessibilityGranted = false
-    private var statusMenuItem: NSMenuItem!
     private var permissionMenuItem: NSMenuItem!
-    private var fingerItems: [NSMenuItem] = []
-    private var allowMoreFingersMenuItem: NSMenuItem!
-    private var tapToClickMenuItem: NSMenuItem!
+    private var permissionSeparator: NSMenuItem!
+    private var rightClickMenuItem: NSMenuItem!
+    private var middleClickMenuItem: NSMenuItem!
+    private var gestureSeparator: NSMenuItem!
     private var edgeSafeAreaMenuItem: NSMenuItem!
-    private var ignoreAppMenuItem: NSMenuItem!
-    private var pauseMenuItem: NSMenuItem!
     private var launchAtLoginMenuItem: NSMenuItem!
+    private var gestureItems: [NSMenuItem] = []
 
     // MARK: - NSApplicationDelegate
 
@@ -43,116 +42,71 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let button = statusItem.button {
             let symbol = NSImage(
                 systemSymbolName: "computermouse.fill",
-                accessibilityDescription: "TwoFingerRightClick"
+                accessibilityDescription: "ClickKit"
             ) ?? NSImage(
                 systemSymbolName: "computermouse",
-                accessibilityDescription: "TwoFingerRightClick"
+                accessibilityDescription: "ClickKit"
             )
             symbol?.isTemplate = true
             if let symbol {
                 button.image = symbol
             } else {
-                button.title = "2R"
+                button.title = "CK"
             }
-            button.toolTip = "TwoFingerRightClick"
+            button.toolTip = "ClickKit"
         }
 
         let menu = NSMenu()
         menu.delegate = self
 
-        statusMenuItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        menu.addItem(statusMenuItem)
-
+        // Permission section, shown only until Accessibility access is granted.
         permissionMenuItem = NSMenuItem(
-            title: "Grant Accessibility Permission…",
+            title: "Grant Accessibility Access…",
             action: #selector(openAccessibilitySettings),
             keyEquivalent: ""
         )
         permissionMenuItem.target = self
         menu.addItem(permissionMenuItem)
 
-        menu.addItem(.separator())
+        permissionSeparator = NSMenuItem.separator()
+        menu.addItem(permissionSeparator)
 
-        // Middle-click options, mirroring MiddleClick's settings.
-        let middleClickItem = NSMenuItem(title: "Middle Click", action: nil, keyEquivalent: "")
-        let middleClickMenu = NSMenu()
-        for fingerCount in Config.fingerRange {
-            let item = NSMenuItem(
-                title: "\(fingerCount) Fingers",
-                action: #selector(selectMiddleClickFingers(_:)),
-                keyEquivalent: ""
-            )
-            item.target = self
-            item.tag = fingerCount
-            middleClickMenu.addItem(item)
-            fingerItems.append(item)
-        }
-        middleClickMenu.addItem(.separator())
-
-        allowMoreFingersMenuItem = NSMenuItem(
-            title: "Allow More Fingers",
-            action: #selector(toggleAllowMoreFingers),
-            keyEquivalent: ""
+        // Gesture toggles: the two main controls, each independent.
+        rightClickMenuItem = makeToggle(
+            title: "Two-finger right click",
+            action: #selector(toggleRightClick)
         )
-        allowMoreFingersMenuItem.target = self
-        middleClickMenu.addItem(allowMoreFingersMenuItem)
-        middleClickItem.submenu = middleClickMenu
-        menu.addItem(middleClickItem)
+        menu.addItem(rightClickMenuItem)
+        gestureItems.append(rightClickMenuItem)
 
-        tapToClickMenuItem = NSMenuItem(
-            title: "Tap to Click",
-            action: #selector(toggleTapToClick),
-            keyEquivalent: ""
+        middleClickMenuItem = makeToggle(
+            title: "Three-finger middle click",
+            action: #selector(toggleMiddleClick)
         )
-        tapToClickMenuItem.target = self
-        menu.addItem(tapToClickMenuItem)
+        menu.addItem(middleClickMenuItem)
+        gestureItems.append(middleClickMenuItem)
 
-        edgeSafeAreaMenuItem = NSMenuItem(
-            title: "Ignore Edge Fingers",
-            action: #selector(toggleEdgeSafeArea),
-            keyEquivalent: ""
+        gestureSeparator = NSMenuItem.separator()
+        menu.addItem(gestureSeparator)
+
+        // Secondary options.
+        edgeSafeAreaMenuItem = makeToggle(
+            title: "Ignore edge fingers",
+            action: #selector(toggleEdgeSafeArea)
         )
-        edgeSafeAreaMenuItem.target = self
         menu.addItem(edgeSafeAreaMenuItem)
+        gestureItems.append(edgeSafeAreaMenuItem)
 
-        ignoreAppMenuItem = NSMenuItem(
-            title: "Ignore Focused App",
-            action: #selector(toggleIgnoredApp),
-            keyEquivalent: ""
+        launchAtLoginMenuItem = makeToggle(
+            title: "Launch at login",
+            action: #selector(toggleLaunchAtLogin)
         )
-        ignoreAppMenuItem.target = self
-        menu.addItem(ignoreAppMenuItem)
-
-        menu.addItem(.separator())
-
-        pauseMenuItem = NSMenuItem(
-            title: "Pause",
-            action: #selector(togglePause),
-            keyEquivalent: ""
-        )
-        pauseMenuItem.target = self
-        menu.addItem(pauseMenuItem)
-
-        launchAtLoginMenuItem = NSMenuItem(
-            title: "Launch at Login",
-            action: #selector(toggleLaunchAtLogin),
-            keyEquivalent: ""
-        )
-        launchAtLoginMenuItem.target = self
         menu.addItem(launchAtLoginMenuItem)
-
-        let restartItem = NSMenuItem(
-            title: "Restart Listeners",
-            action: #selector(restartListeners),
-            keyEquivalent: ""
-        )
-        restartItem.target = self
-        menu.addItem(restartItem)
 
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(
-            title: "Quit TwoFingerRightClick",
+            title: "Quit ClickKit",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
@@ -162,55 +116,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshMenu()
     }
 
+    private func makeToggle(title: String, action: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
         refreshMenu()
     }
 
     private func refreshMenu() {
         let config = Config.shared.snapshot()
+        let granted = isAccessibilityGranted
 
-        if isAccessibilityGranted {
-            if config.isPaused {
-                statusMenuItem.title = "Paused: clicks act normally"
-                statusItem.button?.appearsDisabled = true
-            } else {
-                statusMenuItem.title = statusTitle(for: config)
-                statusItem.button?.appearsDisabled = false
-            }
-            permissionMenuItem.isHidden = true
-        } else {
-            statusMenuItem.title = "Accessibility permission needed"
-            permissionMenuItem.isHidden = false
-            statusItem.button?.appearsDisabled = true
+        // Without Accessibility access the gesture controls cannot do anything
+        // yet, so show a single clear action instead of dead switches.
+        permissionMenuItem.isHidden = granted
+        permissionSeparator.isHidden = granted
+        gestureSeparator.isHidden = !granted
+        for item in gestureItems {
+            item.isHidden = !granted
         }
 
-        for item in fingerItems {
-            item.state = item.tag == config.middleClickFingers ? .on : .off
-        }
-        allowMoreFingersMenuItem.state = config.allowMoreFingers ? .on : .off
-        tapToClickMenuItem.state = config.tapToClick ? .on : .off
-        let fingerLabel = "\(config.middleClickFingers)\(config.allowMoreFingers ? "+" : "")"
-        tapToClickMenuItem.title = "Tap to Click (\(fingerLabel) Fingers)"
+        rightClickMenuItem.state = config.rightClickEnabled ? .on : .off
+        middleClickMenuItem.state = config.middleClickEnabled ? .on : .off
         edgeSafeAreaMenuItem.state = config.edgeSafeAreaEnabled ? .on : .off
-
-        pauseMenuItem.title = config.isPaused ? "Resume" : "Pause"
         launchAtLoginMenuItem.state = launchAtLoginEnabled ? .on : .off
 
-        let focused = NSWorkspace.shared.frontmostApplication
-        let focusedName = focused?.localizedName ?? "Focused App"
-        ignoreAppMenuItem.title = "Ignore \(focusedName)"
-        if let bundleID = focused?.bundleIdentifier {
-            ignoreAppMenuItem.isEnabled = true
-            ignoreAppMenuItem.state = config.ignoredAppBundles.contains(bundleID) ? .on : .off
-        } else {
-            ignoreAppMenuItem.isEnabled = false
-            ignoreAppMenuItem.state = .off
-        }
-    }
-
-    private func statusTitle(for config: Config.Snapshot) -> String {
-        let fingers = "\(config.middleClickFingers)\(config.allowMoreFingers ? "+" : "")"
-        return "2 fingers = right click · \(fingers) fingers = middle click"
+        let bothGesturesOff = !config.rightClickEnabled && !config.middleClickEnabled
+        statusItem.button?.appearsDisabled = !granted || bothGesturesOff
     }
 
     private var launchAtLoginEnabled: Bool {
@@ -232,39 +167,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         SystemPermissions.openAccessibilitySettings()
     }
 
-    @objc private func selectMiddleClickFingers(_ sender: NSMenuItem) {
-        Config.shared.middleClickFingers = sender.tag
+    @objc private func toggleRightClick() {
+        Config.shared.rightClickEnabled.toggle()
         refreshMenu()
     }
 
-    @objc private func toggleAllowMoreFingers() {
-        Config.shared.allowMoreFingers.toggle()
-        refreshMenu()
-    }
-
-    @objc private func toggleTapToClick() {
-        Config.shared.tapToClick.toggle()
+    @objc private func toggleMiddleClick() {
+        Config.shared.middleClickEnabled.toggle()
         refreshMenu()
     }
 
     @objc private func toggleEdgeSafeArea() {
         Config.shared.edgeSafeAreaEnabled.toggle()
         refreshMenu()
-    }
-
-    @objc private func toggleIgnoredApp() {
-        guard let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return }
-        Config.shared.toggleIgnoredApp(bundleID)
-        refreshMenu()
-    }
-
-    @objc private func togglePause() {
-        Config.shared.isPaused.toggle()
-        refreshMenu()
-    }
-
-    @objc private func restartListeners() {
-        engine.restartNow()
     }
 
     @objc private func toggleLaunchAtLogin() {
@@ -279,11 +194,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch {
             log("Launch at login change failed: \(error)")
             let alert = NSAlert()
-            alert.messageText = "Couldn't update Launch at Login"
+            alert.messageText = "Couldn't update launch at login"
             alert.informativeText = """
                 \(error.localizedDescription)
 
-                Make sure TwoFingerRightClick.app is in /Applications and try again.
+                Make sure ClickKit.app is in /Applications and try again.
                 """
             alert.runModal()
         }

@@ -2,8 +2,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_NAME="TwoFingerRightClick"
-BUNDLE_ID="com.yashwanth.TwoFingerRightClick"
+APP_NAME="ClickKit"
+BUNDLE_ID="com.yashwanth.clickkit"
 BUILD_DIR="$ROOT/build"
 APP="$BUILD_DIR/$APP_NAME.app"
 MIN_MACOS="13.0"
