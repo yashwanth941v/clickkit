@@ -1,0 +1,75 @@
+{
+  "features": [
+    "refractivity"
+  ],
+  "fill": {
+    "linear-gradient": [
+      "extended-srgb:0.36078,0.33725,0.94902,1.00000",
+      "extended-srgb:0.16471,0.14510,0.56863,1.00000"
+    ],
+    "orientation": {
+      "start": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "stop": {
+        "x": 0.5,
+        "y": 0.0
+      }
+    }
+  },
+  "groups": [
+    {
+      "blend-mode": "normal",
+      "hidden": false,
+      "layers": [
+        {
+          "fill": {
+            "solid": "extended-srgb:1.00000,1.00000,1.00000,1.00000"
+          },
+          "glass": true,
+          "hidden": false,
+          "image-name": "computermouse.fill.png",
+          "name": "computermouse.fill",
+          "position": {
+            "scale": 1.0,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "lighting": "individual",
+      "refractivity-specializations": [
+        {
+          "value": {
+            "depth": 0,
+            "enabled": true,
+            "strength": 0.8
+          }
+        },
+        {
+          "appearance": "tinted",
+          "value": {
+            "depth": 0,
+            "enabled": true,
+            "strength": 1
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

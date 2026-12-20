@@ -13,6 +13,7 @@ final class Config: @unchecked Sendable {
         var middleClickEnabled: Bool
         var threeFingerTapEnabled: Bool
         var edgeSafeAreaEnabled: Bool
+        var autoHideMenuBarIcon: Bool
         var edgeMargin: Float
     }
 
@@ -21,6 +22,7 @@ final class Config: @unchecked Sendable {
         static let middleClickEnabled = "middleClickEnabled"
         static let threeFingerTapEnabled = "threeFingerTapEnabled"
         static let edgeSafeAreaEnabled = "edgeSafeAreaEnabled"
+        static let autoHideMenuBarIcon = "autoHideMenuBarIcon"
         static let edgeMargin = "edgeMargin"
     }
 
@@ -45,6 +47,7 @@ final class Config: @unchecked Sendable {
             middleClickEnabled: Self.storedBool(forKey: Keys.middleClickEnabled, default: true),
             threeFingerTapEnabled: Self.storedBool(forKey: Keys.threeFingerTapEnabled, default: false),
             edgeSafeAreaEnabled: Self.storedBool(forKey: Keys.edgeSafeAreaEnabled, default: true),
+            autoHideMenuBarIcon: Self.storedBool(forKey: Keys.autoHideMenuBarIcon, default: false),
             edgeMargin: min(0.25, max(0.0, storedEdgeMargin))
         )
     }
@@ -97,6 +100,16 @@ final class Config: @unchecked Sendable {
             state.edgeSafeAreaEnabled = newValue
             lock.unlock()
             defaults.set(newValue, forKey: Keys.edgeSafeAreaEnabled)
+        }
+    }
+
+    var autoHideMenuBarIcon: Bool {
+        get { snapshot().autoHideMenuBarIcon }
+        set {
+            lock.lock()
+            state.autoHideMenuBarIcon = newValue
+            lock.unlock()
+            defaults.set(newValue, forKey: Keys.autoHideMenuBarIcon)
         }
     }
 }

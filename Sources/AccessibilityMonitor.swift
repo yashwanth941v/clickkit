@@ -1,7 +1,7 @@
 import Foundation
 
 /// Polls the Accessibility permission cheaply: every 0.5s until granted, then
-/// every 2s so revoking it in System Settings is noticed without a relaunch.
+/// every 5s so revoking it in System Settings is noticed without a relaunch.
 final class AccessibilityMonitor {
     private let onChange: (Bool) -> Void
     private var timer: Timer?
@@ -28,7 +28,7 @@ final class AccessibilityMonitor {
 
         timer?.invalidate()
         timer = Timer.scheduledTimer(
-            withTimeInterval: trusted ? 2.0 : 0.5,
+            withTimeInterval: trusted ? 5.0 : 0.5,
             repeats: false
         ) { [weak self] _ in
             self?.check()

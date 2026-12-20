@@ -1,37 +1,84 @@
 # ClickKit
 
-A tiny macOS menu bar app that adds the gestures macOS does not give you out of the box, and leaves the rest to System Settings:
+A tiny, lightweight macOS menu bar app that adds the gestures macOS does not give you out of the box, and leaves the rest to System Settings:
 
 - **Magic Mouse:** two-finger right click and three-finger middle click
-- **Trackpad:** three-finger middle click only; right click and edge behavior stay native
-- Optional **three-finger tap** for middle click (off by default)
-- Optional **Ignore Magic Mouse edge fingers** so a finger resting on the Magic Mouse edge does not turn a single-finger click into a right click (on by default; Magic Mouse only)
+- **Trackpad:** three-finger middle click only; right click, tap, and edge behavior stay native
+- Optional **Three-finger tap** for middle click (off by default)
+- **Ignore Magic Mouse edge fingers** (on by default; Magic Mouse only) so a finger resting on the curved edge does not turn a single-finger click into a right click
+- **Auto-hide menu bar icon** (off by default): hides the icon 10 seconds after the panel closes; launching ClickKit again brings it back while the app keeps running in the background
 
-ClickKit was previously called TwoFingerRightClick. It replaces both a BetterTouchTool two-finger gesture and MiddleClick with one small app, one menu bar icon, and one Accessibility permission.
+The app is a native SwiftUI + AppKit menu bar utility with a Liquid Glass panel, SF Symbols, and an Icon Composer app icon (light, dark, and tinted variants). No Dock icon, no windows, no network, no telemetry.
 
-## Menu
+## For AI agents
 
-The menu bar icon (`computermouse`) opens a short native menu with checkmark toggles:
+Point your agent at this repo and it can install and verify ClickKit using the machine-readable runbook:
 
+- [`AGENTS.md`](AGENTS.md) - full install, permission, conflict-resolution, verification, and smoke-test instructions for agents
+- `./install.sh` - non-interactive, idempotent build + install to `/Applications` + launch + open the Accessibility pane
+- `./verify.sh` - checks app, signature, running process, status file, Accessibility permission, and conflicting macOS settings; exits 0 only when setup is complete
+- `./uninstall.sh` - removes app, preferences, status file, login item, and TCC entry
+
+The app writes `~/Library/Application Support/ClickKit/status.json` whenever state changes so agents and scripts can check permission and conflict state without guessing.
+
+## Install
+
+### Manual
+
+Requires macOS 14 or newer and Xcode Command Line Tools (`swiftc`, `codesign`, `xcrun`). Full Xcode is optional (used for `actool` to rebuild the Liquid Glass Icon Composer variants; otherwise the checked-in `Resources/AppIcon.icns` is used).
+
+```sh
+git clone https://github.com/yashwanth941v/clickkit.git
+cd clickkit
+./install.sh
+./verify.sh
 ```
-Two-finger right click             ✓
-Three-finger middle click          ✓
-Three-finger tap
-──────────────────────────────────
-Ignore Magic Mouse edge fingers    ✓
-Launch at login                    ✓
-──────────────────────────────────
-Quit ClickKit                      ⌘Q
+
+Then grant Accessibility permission when prompted:
+
+- **macOS 26/27:** System Settings > Privacy & Security > System & App Protection Override > add **ClickKit** with `+`, enable it, authenticate.
+- **macOS 14/15:** System Settings > Privacy & Security > Accessibility > enable **ClickKit**, authenticate.
+
+ClickKit polls for permission and starts working immediately after it is granted. Then open the menu bar icon (a mouse glyph). If a conflicting macOS gesture setting is enabled, ClickKit shows a native alert explaining what to turn off.
+
+### Build and install manually
+
+```sh
+./build.sh
+ditto build/ClickKit.app /Applications/ClickKit.app
+open /Applications/ClickKit.app
 ```
 
-- A checkmark means the option is on. Click a toggle to flip it; changes apply immediately.
-- **Two-finger right click** is for the Magic Mouse. Trackpad right click stays native in System Settings.
-- **Three-finger middle click** works on both Magic Mouse and trackpad.
-- **Three-finger tap** is an optional extra way to middle-click (off by default). It is only available while Three-finger middle click is on.
-- **Ignore Magic Mouse edge fingers** only affects the Magic Mouse; trackpad clicks are never edge-filtered.
-- If both main gestures are off, the menu bar icon dims.
-- Until Accessibility access is granted, the menu shows a single **Grant Accessibility Access…** item instead of the gesture controls, and the icon is dimmed.
-- If ClickKit detects a conflicting macOS setting, **Resolve Conflicting Settings…** appears at the top of the menu (see [Conflicting settings](#conflicting-settings)).
+`build.sh` signs with the first `Apple Development` identity in your keychain, or falls back to ad-hoc signing. Ad-hoc rebuilds may require re-granting Accessibility.
+
+To rebuild after changing source:
+
+```sh
+./build.sh
+pkill -x ClickKit
+ditto build/ClickKit.app /Applications/ClickKit.app
+open /Applications/ClickKit.app
+```
+
+## Panel
+
+Clicking the menu bar icon opens a compact 320pt Liquid Glass panel:
+
+- **Header:** SF Symbol `computermouse.fill`, app name, and a one-line summary of the active gestures (or "Accessibility access needed" / "All gestures are off").
+- **Allow Accessibility access** callout with **Open System Settings…** until permission is granted.
+- **Conflicting settings** callout with **Review…** when a conflicting macOS setting is detected.
+- **Gesture checkboxes:**
+  - Two-finger right click
+  - Three-finger middle click
+  - Three-finger tap (disabled while middle click is off; off by default)
+  - Caption: "Two-finger right click and edge protection apply to Magic Mouse. Trackpad clicks stay native."
+- **Options:**
+  - Ignore Magic Mouse edge fingers
+  - Auto-hide menu bar icon
+  - Launch at login
+- **Quit ClickKit** full-width capsule button.
+
+All controls are native SwiftUI checkboxes/buttons with the system window material; the only SF Symbols are the header mouse glyph and the permission/conflict callout icons. The menu bar label is a template SF Symbol that dims through its alpha channel when permission is missing or both gestures are off.
 
 ## Gestures
 
@@ -44,8 +91,9 @@ Quit ClickKit                      ⌘Q
 | Magic Mouse / trackpad | 3 tap | Middle click | ClickKit, only if **Three-finger tap** is on |
 
 - **Magic Mouse edge safe area (on by default):** fingers resting in the outer 5% band of the Magic Mouse touch surface on any side are ignored when counting fingers. A finger resting along the right edge no longer turns a single-finger click into a two-finger right click, and it does not break a two-finger or three-finger click either. Calibrated on a Magic Mouse where a resting edge finger sits at x≈0.99 while deliberate fingers stay between x≈0.15 and x≈0.91.
-- **Trackpad stays native:** ClickKit does not apply the edge safe area, does not convert two-finger clicks, and does not touch system scroll/swipe gestures. Use System Settings > Trackpad for secondary click and edge behavior.
+- **Trackpad stays native:** ClickKit does not apply the edge safe area, does not convert two-finger clicks, and does not touch scroll/swipe gestures. Use System Settings > Trackpad for secondary click and edge behavior.
 - **Three-finger tap** mirrors MiddleClick's tap detection (300 ms maximum, 0.05 maximum summed normalized movement), fixed to three fingers. It is off by default because most users prefer a physical three-finger click.
+- **Auto-hide menu bar icon:** when enabled, the icon disappears 10 seconds after the panel closes (or after the app is reopened/revealed without opening the panel). While the panel is open the icon stays put. Launching ClickKit again (`open -a ClickKit`) reveals the icon; the listener keeps running in the background the entire time.
 
 ## Conflicting settings
 
@@ -60,14 +108,14 @@ ClickKit reads (never writes) the macOS settings that overlap with its gestures:
 How the prompt works:
 
 - When Accessibility access is granted and a relevant conflict exists, ClickKit shows a native alert explaining each conflict and where to fix it. **Open System Settings** opens the closest settings pane; **Later** dismisses the alert for now.
-- The alert is shown once per combination of conflicts. While any conflict remains, **Resolve Conflicting Settings…** stays visible at the top of the menu and reopens the alert.
+- The alert is shown once per combination of conflicts. While any conflict remains, the **Conflicting settings** callout stays in the panel and its **Review…** button reopens the alert.
 - Enabling a ClickKit option that creates a new conflict (for example turning on Three-finger tap while Look up & data detectors is set to Tap with three fingers) prompts immediately.
 - When the conflicts are resolved, the dismissal is cleared, so if one is turned back on later the alert appears again.
 - On the original install Mac all three settings are already off/native (`TrackpadThreeFingerDrag = 0`, `TrackpadThreeFingerTapGesture = 0`, `MouseButtonMode = OneButton`), so no alert appears.
 
 ## How it works
 
-- **Device detection:** at startup ClickKit matches each `MultitouchSupport.framework` device to its IOKit `AppleMultitouchDevice` description. A Magic Mouse touch surface is taller than it is wide; trackpads are wider than tall. Each frame is then handled per device, so Magic Mouse and trackpad behavior never mix.
+- **Device detection:** at startup ClickKit matches each `MultitouchSupport.framework` device to its IOKit `AppleMultitouchDevice` description. A Magic Mouse touch surface is taller than it is wide; trackpads are wider than tall. Each frame is handled per device, so Magic Mouse and trackpad behavior never mix.
 - **Finger count** comes from the Magic Mouse / trackpad touch surface through Apple's private `MultitouchSupport.framework`, the same source MiddleClick uses. Only the finger count and normalized touch positions (for the Magic Mouse edge band and, when enabled, the current tap gesture) are inspected transiently in memory. Nothing is stored, logged, or sent anywhere.
 - **Clicks** are handled by a `CGEvent` tap at the HID level:
   - Magic Mouse with two active fingers and Two-finger right click on: rewrites `leftMouseDown` in place to `rightMouseDown` (plus matching drag/up events).
@@ -79,57 +127,32 @@ How the prompt works:
   - re-registers touch devices when an `AppleMultitouchDevice` attaches (for example Magic Mouse reconnects) and after sleep/wake
   - stops listeners when the user session resigns active and restarts them when it becomes active again
   - keeps App Nap from throttling its run loop sources, without preventing system sleep
+- **Lightweight by design:**
+  - one event tap and one MultitouchSupport registration; frame callbacks only do finger counting while a surface is touched
+  - no polling loops for UI or auto-hide: auto-hide uses a single cancellable `Task.sleep` only when enabled and needed
+  - Accessibility trust is checked once at launch, every 0.5 s until granted, then every 5 s
+  - lazy SwiftUI panel: the window and views are only created while the panel is open
+  - typical footprint on macOS 27: about 50 MB physical footprint idle and 0-0.1% CPU when no fingers are touching; no Dock icon, no background timers beyond the permission check
 - **Quiet:** no Dock icon, no windows, no network, no telemetry. Just a menu bar icon.
 
 ## Requirements
 
-- macOS 13 or later (built and tested on macOS 27.3, arm64).
+- macOS 14 or newer (built and tested on macOS 27.3, arm64).
+- Xcode Command Line Tools to build. Full Xcode 26+ optional for `actool` (Icon Composer Liquid Glass icon variants).
 - A Magic Mouse and/or trackpad.
-  - For the Magic Mouse, turn **off** `System Settings > Mouse > Secondary click` so the right side no longer acts as right click; two-finger click is handled by ClickKit instead. ClickKit will also offer to point you there on first run if it is on.
+  - For the Magic Mouse, turn **off** `System Settings > Mouse > Secondary click` so the right side no longer acts as right click; two-finger click is handled by ClickKit instead. ClickKit offers to point you there on first run if it is on.
   - Trackpad right click is left to System Settings > Trackpad > Secondary click.
-- Accessibility permission. On macOS 27 this lives under **Privacy & Security > System & App Protection Override**: click **+**, choose `ClickKit`, select the capabilities, and authenticate. The app is signed with the local Apple Development identity so the grant normally survives rebuilds. Click **Grant Accessibility Access…** in the ClickKit menu to jump there.
-- Make sure BetterTouchTool and MiddleClick are not also converting the same gestures. Both were removed on the original install Mac.
+- Accessibility permission. On macOS 27 this lives under **Privacy & Security > System & App Protection Override**: click **+**, choose `ClickKit`, select the capabilities, and authenticate. On macOS 14/15 it lives under **Privacy & Security > Accessibility**. The app is signed with the local Apple Development identity so the grant normally survives rebuilds.
 
-## Build and install
+## Advanced defaults
 
-```sh
-./build.sh
-ditto build/ClickKit.app /Applications/ClickKit.app
-open /Applications/ClickKit.app
-```
-
-`build.sh` signs with the first `Apple Development` identity in your keychain. Override with `CODESIGN_IDENTITY="..." ./build.sh` if needed. If no identity is found it falls back to ad-hoc signing, in which case Accessibility permission may need to be re-granted after every rebuild.
-
-To rebuild after changing the source:
-
-```sh
-./build.sh
-pkill -x ClickKit
-ditto build/ClickKit.app /Applications/ClickKit.app
-open /Applications/ClickKit.app
-```
-
-## Using it
-
-- Click the menu bar icon to open the menu; click a checkmark item to toggle it.
-- **Two-finger right click**, **Three-finger middle click**, and **Three-finger tap** control the gestures independently (tap is off by default and only enabled while middle click is on).
-- **Ignore Magic Mouse edge fingers** turns the Magic Mouse edge safe area on or off.
-- **Resolve Conflicting Settings…** appears while a conflicting macOS setting is detected.
-- **Launch at login** registers ClickKit to start automatically when you log in.
-- **Quit ClickKit** exits the app.
-- Re-opening ClickKit from Finder or Spotlight while it is already running shows the menu.
-
-### Advanced default
-
-The Magic Mouse edge band width is read when the app launches. Quit and reopen ClickKit after changing it.
+Menu toggles are persisted under `com.yashwanth.clickkit` as `rightClickEnabled`, `middleClickEnabled`, `threeFingerTapEnabled`, `edgeSafeAreaEnabled`, and `autoHideMenuBarIcon`. The edge band width is read at launch; quit and reopen ClickKit after changing it.
 
 ```sh
 # Outer fraction of the Magic Mouse touch surface ignored as the edge safe area on each side
 # Default 0.05; clamped to 0...0.25
 defaults write com.yashwanth.clickkit edgeMargin -float 0.05
 ```
-
-The menu toggles are persisted under `com.yashwanth.clickkit` as `rightClickEnabled`, `middleClickEnabled`, `threeFingerTapEnabled`, and `edgeSafeAreaEnabled`.
 
 ## Debugging
 
@@ -150,35 +173,48 @@ Example lines: `touch device 0: trackpad`, `touch device 1: mouse`, `converted l
 
 ## Files
 
-- `Sources/main.swift` - entry point
-- `Sources/AppDelegate.swift` - menu bar item, checkmark toggles, conflict alert, actions
-- `Sources/Config.swift` - thread-safe preferences (gesture toggles, edge safe area)
+- `Sources/ClickKitApp.swift` - SwiftUI `MenuBarExtra` app entry, status item insertion binding, template SF Symbol label
+- `Sources/ClickKitPanel.swift` - Liquid Glass panel layout: header, callouts, checkboxes, options, Quit
+- `Sources/ClickKitModel.swift` - observable state, gesture toggles, auto-hide task, conflict alert, launch at login, status file
+- `Sources/AppDelegate.swift` - app lifecycle and reopen-to-reveal handling
+- `Sources/Config.swift` - thread-safe preferences (gesture toggles, edge safe area, auto-hide)
 - `Sources/Conflicts.swift` - reads macOS settings and reports conflicting gestures
 - `Sources/Engine.swift` - lifecycle, wake/device/session notifications, self-healing restarts
 - `Sources/TouchMonitor.swift` - registers MultitouchSupport devices per kind; tracks finger counts, Magic Mouse edge filtering, and optional three-finger tap
 - `Sources/ClickTap.swift` - event tap; rewrites Magic Mouse two-finger clicks and three-finger clicks in place
 - `Sources/Multitouch.swift` - minimal shims and touch layout for the private framework
-- `Sources/SystemPermissions.swift`, `Sources/AccessibilityMonitor.swift` - Accessibility trust check and settings URL
+- `Sources/SystemPermissions.swift`, `Sources/AccessibilityMonitor.swift` - Accessibility trust check/polling and settings URL
 - `Sources/Log.swift` - stderr logger
 - `Resources/Info.plist` - agent app (`LSUIElement`) bundle metadata
-- `build.sh` - compiles, assembles and signs the app bundle into `build/`
+- `Resources/AppIcon.icon` - Icon Composer document (`computermouse.fill` glass glyph on an indigo gradient)
+- `Resources/AppIcon.icns` - checked-in fallback icon for CLT-only builds
+- `build.sh` - compiles Swift, compiles the Icon Composer document with `actool` (or falls back to `.icns`), signs the bundle into `build/`
+- `install.sh`, `verify.sh`, `uninstall.sh` - agent-friendly installation, verification, and cleanup
+- `AGENTS.md` - machine-readable install/setup runbook for AI agents
 - `LICENSE` - GNU General Public License v3.0
 
 ## Credits and license
 
 - Middle-click recognition, touch-frame tracking, tap gesture logic, and the in-place event-rewrite technique are adapted from [MiddleClick](https://github.com/artginzburg/MiddleClick) by Clément Beffa, Alex Galonsky, Carlos E. Hernandez, Pascâl Hartmann, Arthur Ginzburg, and contributors.
 - MiddleClick is licensed under the GNU General Public License v3.0. Because this project incorporates adapted code from it, this project is also licensed under **GPL-3.0**; see `LICENSE`.
-- The two-finger right-click feature, Magic Mouse-only edge safe area, device classification, conflict detection, lifecycle/self-healing code, and menu were written for this project.
+- The two-finger right-click feature, Magic Mouse-only edge safe area, device classification, conflict detection, SwiftUI panel, Icon Composer icon, lifecycle/self-healing code, and menu were written for this project.
 
 ## Uninstall
+
+```sh
+./uninstall.sh
+```
+
+Or manually:
 
 ```sh
 pkill -x ClickKit
 rm -rf /Applications/ClickKit.app
 defaults delete com.yashwanth.clickkit
+rm -rf "$HOME/Library/Application Support/ClickKit"
 ```
 
-Then remove it under **System Settings > General > Login Items & Extensions** (if still listed) and in **Privacy & Security > System & App Protection Override**. To reset the permission from a terminal:
+Then remove it under **System Settings > General > Login Items & Extensions** (if still listed) and in **Privacy & Security > System & App Protection Override** / **Accessibility**. To reset the permission from a terminal:
 
 ```sh
 tccutil reset Accessibility com.yashwanth.clickkit
