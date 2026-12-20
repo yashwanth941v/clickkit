@@ -74,7 +74,7 @@ struct ClickKitPanel: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Allow Accessibility access")
                         .font(.callout.weight(.medium))
-                    Text("ClickKit needs it to turn your clicks into right and middle clicks.")
+                    Text("ClickKit uses Accessibility access to rewrite clicks.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -117,18 +117,20 @@ struct ClickKitPanel: View {
 
     // MARK: - Controls
 
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+    }
+
     private var gesturesSection: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Toggle("Two-finger right click", isOn: $model.rightClickEnabled)
+            sectionTitle("Mouse & Trackpad")
+            Toggle("Two-finger right click (Magic Mouse)", isOn: $model.rightClickEnabled)
             Toggle("Three-finger middle click", isOn: $model.middleClickEnabled)
-            Toggle("Three-finger tap", isOn: $model.threeFingerTapEnabled)
+            Toggle("Three-finger tap = middle click", isOn: $model.threeFingerTapEnabled)
                 .disabled(!model.middleClickEnabled)
-
-            Text("Two-finger right click and edge protection apply to Magic Mouse. Trackpad clicks stay native.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 2)
+            Toggle("Ignore Magic Mouse edge fingers", isOn: $model.edgeSafeAreaEnabled)
         }
         .toggleStyle(.checkbox)
         .font(.callout)
@@ -138,16 +140,11 @@ struct ClickKitPanel: View {
 
     private var dockAndFinderSection: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Toggle("Quit apps from the Dock", isOn: $model.dockQuitEnabled)
-            Toggle("Force quit with Option", isOn: $model.dockForceQuitEnabled)
+            sectionTitle("Dock & Finder")
+            Toggle("Middle-click Dock icon to quit", isOn: $model.dockQuitEnabled)
+            Toggle("Hold Option to force quit", isOn: $model.dockForceQuitEnabled)
                 .disabled(!model.dockQuitEnabled)
-            Toggle("Close Finder windows on middle click", isOn: $model.closeFinderWindowsOnMiddleClick)
-
-            Text(dockCaption)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 2)
+            Toggle("Close all Finder windows on middle-click", isOn: $model.closeFinderWindowsOnMiddleClick)
         }
         .toggleStyle(.checkbox)
         .font(.callout)
@@ -155,16 +152,9 @@ struct ClickKitPanel: View {
         .padding(.vertical, 12)
     }
 
-    private var dockCaption: String {
-        let tap = model.middleClickEnabled && model.threeFingerTapEnabled ? " or three-finger tap" : ""
-        return "Middle-click\(tap) a Dock icon to quit; hold Option to force quit. Middle-clicking a Finder window or the Finder Dock icon closes all Finder windows."
-    }
-
     private var optionsSection: some View {
         VStack(alignment: .leading, spacing: 9) {
-            if model.isAccessibilityGranted {
-                Toggle("Ignore Magic Mouse edge fingers", isOn: $model.edgeSafeAreaEnabled)
-            }
+            sectionTitle("Menu Bar & Startup")
             Toggle("Auto-hide menu bar icon", isOn: $model.autoHideMenuBarIcon)
             Toggle("Launch at login", isOn: Binding(
                 get: { model.launchAtLogin },
