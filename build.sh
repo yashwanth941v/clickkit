@@ -20,20 +20,41 @@ SIGN_IDENTITY="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning 2
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-xcrun swiftc \
-	-O -whole-module-optimization \
-	-swift-version 5 \
-	-parse-as-library \
-	-target "${HOST_ARCH}-apple-macos${MIN_MACOS}" \
-	-F/System/Library/PrivateFrameworks \
-	-framework MultitouchSupport \
-	-framework AppKit \
-	-framework SwiftUI \
-	-framework CoreGraphics \
-	-framework IOKit \
-	-framework ServiceManagement \
-	-o "$APP/Contents/MacOS/$APP_NAME" \
-	"$ROOT"/Sources/*.swift
+# Default to a native build. Set CLICKKIT_UNIVERSAL=1 to build arm64 + x86_64.
+ARCHS=("$HOST_ARCH")
+if [ "${CLICKKIT_UNIVERSAL:-0}" = "1" ]; then
+	case "$HOST_ARCH" in
+		arm64) ARCHS=(arm64 x86_64) ;;
+		x86_64) ARCHS=(x86_64 arm64) ;;
+	esac
+fi
+
+BINARIES=()
+for arch in "${ARCHS[@]}"; do
+	OUT="$BUILD_DIR/ClickKit-$arch"
+	xcrun swiftc \
+		-O -whole-module-optimization \
+		-swift-version 5 \
+		-parse-as-library \
+		-target "${arch}-apple-macos${MIN_MACOS}" \
+		-F/System/Library/PrivateFrameworks \
+		-framework MultitouchSupport \
+		-framework AppKit \
+		-framework SwiftUI \
+		-framework CoreGraphics \
+		-framework IOKit \
+		-framework ServiceManagement \
+		-o "$OUT" \
+		"$ROOT"/Sources/*.swift
+	BINARIES+=("$OUT")
+done
+
+if [ "${#BINARIES[@]}" -eq 1 ]; then
+	mv "${BINARIES[0]}" "$APP/Contents/MacOS/$APP_NAME"
+else
+	xcrun lipo -create "${BINARIES[@]}" -output "$APP/Contents/MacOS/$APP_NAME"
+	rm -f "${BINARIES[@]}"
+fi
 
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
@@ -62,7 +83,11 @@ else
 fi
 
 if [ -n "$SIGN_IDENTITY" ]; then
-	echo "Signing with: $SIGN_IDENTITY"
+	if [ "$SIGN_IDENTITY" = "-" ]; then
+		echo "Signing ad-hoc"
+	else
+		echo "Signing with: $SIGN_IDENTITY"
+	fi
 	codesign --force --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" "$APP"
 else
 	echo "warning: no Apple Development identity found; signing ad-hoc." >&2

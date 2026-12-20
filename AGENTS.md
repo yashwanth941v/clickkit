@@ -36,7 +36,7 @@ Run these steps in order from a shell on the target Mac.
    command -v swiftc codesign python3
    ```
 
-   If `xcode-select -p` fails, ask the user to run `xcode-select --install` and approve the installer. Do not claim success without the tools.
+   If `xcode-select -p` fails, run `xcode-select --install` yourself, tell the user to approve the system installer dialog, and wait until the tools are available. Do not claim success without the tools.
 
 2. **Get the repo**
 
@@ -165,6 +165,7 @@ Run these steps in order from a shell on the target Mac.
 - `verify.sh` - automated checks and status report
 - `uninstall.sh` - remove app, preferences, status file, login item, TCC entry
 - `build.sh` - compile Swift sources, compile Icon Composer icon (or fallback `.icns`), sign
+- `make-dmg.sh` - build universal DMG; notarize when Developer ID + `NOTARY_PROFILE` are available
 - `Sources/` - SwiftUI menu bar app (`ClickKitApp`, `ClickKitPanel`, `ClickKitModel`), engine/taps/touch/config/conflict detection, and `DockQuit.swift` (Dock-tile middle-click quit / Finder-window close all)
 - `Resources/AppIcon.icon` - Icon Composer document (`cursorarrow` SF Symbol glass glyph on slate, nudged slightly right for optical alignment; white arrow in light, dark, and tinted appearances)
 - `Resources/AppIcon.icns` - checked-in fallback icon for Command Line Tools-only builds

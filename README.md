@@ -14,11 +14,31 @@ macOS 14 or later. Magic Mouse and/or trackpad. GPL-3.0 licensed.
 
 Tiny menu bar gestures for Magic Mouse and trackpad.
 
+**[Download ClickKit.dmg](https://github.com/yashwanth941v/clickkit/releases/latest/download/ClickKit.dmg)**
+
 </div>
 
-## Install from source
+## Install
 
-Requires Xcode Command Line Tools (`xcode-select --install`).
+### With an agent (recommended)
+
+Copy this prompt to your agent:
+
+> Install ClickKit from https://github.com/yashwanth941v/clickkit on this Mac by following `AGENTS.md`. Handle everything, including installing Xcode Command Line Tools if needed, then verify with `./verify.sh`. Tell me when to grant Accessibility and walk me through the final smoke test.
+
+### Manual
+
+1. [Download ClickKit.dmg](https://github.com/yashwanth941v/clickkit/releases/latest/download/ClickKit.dmg).
+2. Open the DMG and drag ClickKit to Applications.
+3. Open ClickKit and grant Accessibility permission in System Settings:
+   - **macOS 26/27:** Privacy & Security > System & App Protection Override
+   - **macOS 14/15:** Privacy & Security > Accessibility
+
+ClickKit is not notarized yet. Move it to Applications first, open it, click Done, then click Open Anyway in System Settings > Privacy & Security.
+
+### From source
+
+Requires Xcode Command Line Tools (`xcode-select --install`) and `git`.
 
 ```sh
 git clone https://github.com/yashwanth941v/clickkit.git
@@ -26,22 +46,7 @@ cd clickkit
 ./install.sh
 ```
 
-Then enable ClickKit in System Settings:
-
-- **macOS 26/27:** Privacy & Security > System & App Protection Override
-- **macOS 14/15:** Privacy & Security > Accessibility
-
-Run `./verify.sh` to confirm setup. `./uninstall.sh` removes the app, preferences, status file, login item, and Accessibility entry.
-
-No prebuilt DMG yet; build from source for now.
-
-### For AI agents
-
-Point your agent at this repo and tell it to follow `AGENTS.md`. Example prompt:
-
-> Install ClickKit from https://github.com/yashwanth941v/clickkit by following `AGENTS.md`, verify it with `./verify.sh`, and walk me through the Accessibility permission and smoke test.
-
-The scripts are non-interactive and safe to re-run. Live setup state is written to `~/Library/Application Support/ClickKit/status.json`.
+Then grant Accessibility permission as above and run `./verify.sh` to confirm setup. `./uninstall.sh` removes the app, preferences, status file, login item, and Accessibility entry.
 
 ## Gestures
 
@@ -80,6 +85,7 @@ ClickKit warns when a macOS setting conflicts with an enabled gesture: Three Fin
 - ClickKit has no Dock icon, no windows, no network access, and no telemetry.
 - It never changes Trackpad, Mouse, or Accessibility gesture settings.
 - Build manually with `./build.sh`; it signs with the first Apple Development identity in your keychain, or ad-hoc if none is installed. Ad-hoc rebuilds may require re-granting Accessibility.
+- Release packaging: `./make-dmg.sh` builds a universal `dist/ClickKit.dmg`. With a Developer ID Application identity and `NOTARY_PROFILE` set, it signs with hardened runtime, notarizes, and staples the DMG.
 - Debug logging: `CLICKKIT_DEBUG=1 /Applications/ClickKit.app/Contents/MacOS/ClickKit`.
 
 ## Credits and license
