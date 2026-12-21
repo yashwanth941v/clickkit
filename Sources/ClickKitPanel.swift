@@ -144,7 +144,7 @@ struct ClickKitPanel: View {
             Toggle("Middle-click Dock icon to quit", isOn: $model.dockQuitEnabled)
             Toggle("Hold Option to force quit", isOn: $model.dockForceQuitEnabled)
                 .disabled(!model.dockQuitEnabled)
-            Toggle("Close all Finder windows on middle-click", isOn: $model.closeFinderWindowsOnMiddleClick)
+            Toggle("Middle-click Finder Dock icon to close all windows", isOn: $model.closeFinderWindowsOnMiddleClick)
         }
         .toggleStyle(.checkbox)
         .font(.callout)

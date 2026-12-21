@@ -127,44 +127,13 @@ final class DockQuitter {
     }
 }
 
-/// Detects when the pointer is over a Finder window and closes every Finder
-/// window through Accessibility (no extra Automation permission needed).
+/// Closes every Finder window through Accessibility (no extra Automation
+/// permission needed). Only invoked from Finder's Dock tile.
 final class FinderWindowController {
     static let bundleIdentifier = "com.apple.finder"
 
-    private let systemWide = AXUIElementCreateSystemWide()
-
     private var finderPID: pid_t? {
         NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleIdentifier).first?.processIdentifier
-    }
-
-    /// True only when the element under the pointer belongs to a Finder window
-    /// (not the desktop, menu bar, or another app).
-    func isPointOverFinderWindow(_ point: CGPoint) -> Bool {
-        guard let finderPID else { return false }
-
-        var elementRef: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(systemWide, Float(point.x), Float(point.y), &elementRef) == .success,
-              let element = elementRef else { return false }
-
-        var pid: pid_t = 0
-        guard AXUIElementGetPid(element, &pid) == .success, pid == finderPID else { return false }
-
-        var current: AXUIElement? = element
-        var steps = 0
-        while let el = current, steps < 24 {
-            steps += 1
-            if let role = stringAttribute(el, kAXRoleAttribute as CFString) {
-                if role == (kAXWindowRole as String) {
-                    return true
-                }
-                if role == (kAXApplicationRole as String) {
-                    return false
-                }
-            }
-            current = parent(of: el)
-        }
-        return false
     }
 
     /// Closes every real Finder window through its Accessibility close button.
@@ -197,19 +166,6 @@ final class FinderWindowController {
             }
         }
         return closedAny
-    }
-
-    private func parent(of element: AXUIElement) -> AXUIElement? {
-        var value: AnyObject?
-        guard AXUIElementCopyAttributeValue(element, kAXParentAttribute as CFString, &value) == .success,
-              let value else { return nil }
-        return (value as! AXUIElement)
-    }
-
-    private func stringAttribute(_ element: AXUIElement, _ attribute: CFString) -> String? {
-        var value: AnyObject?
-        guard AXUIElementCopyAttributeValue(element, attribute, &value) == .success else { return nil }
-        return value as? String
     }
 }
 
@@ -338,26 +294,17 @@ final class DockQuitTap {
                 log("dock tap saw middle click at \(point) flags \(event.flags.rawValue)")
             }
 
-            // Plain middle click over a Finder window or Finder's own Dock tile
-            // closes all Finder windows.
+            // Plain middle click on Finder's own Dock tile closes all Finder
+            // windows. Normal middle clicks inside Finder windows pass through.
             let hasModifiers = !event.flags.intersection(
                 [.maskCommand, .maskAlternate, .maskControl, .maskShift]
             ).isEmpty
-            if config.closeFinderWindowsOnMiddleClick, !hasModifiers {
-                let overFinderWindow = finder.isPointOverFinderWindow(point)
-                let overFinderDockTile = !overFinderWindow && quitter.isFinderDockTile(at: point)
+            if config.closeFinderWindowsOnMiddleClick, !hasModifiers,
+               quitter.isFinderDockTile(at: point) {
                 if debugLogging {
-                    log("point over Finder window: \(overFinderWindow), Finder Dock tile: \(overFinderDockTile)")
+                    log("point over Finder Dock tile")
                 }
-                if overFinderWindow {
-                    finder.closeAllWindows()
-                    swallowNextUp = true
-                    if debugLogging {
-                        log("closed all Finder windows")
-                    }
-                    return nil
-                }
-                if overFinderDockTile, finder.closeAllWindows() {
+                if finder.closeAllWindows() {
                     swallowNextUp = true
                     if debugLogging {
                         log("closed all Finder windows from Finder Dock tile")

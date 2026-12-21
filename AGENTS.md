@@ -129,7 +129,7 @@ Only the user can change these in System Settings. The app's alert has an **Open
 The user can toggle these in ClickKit's panel (defaults in parentheses):
 
 - **Mouse & Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Three-finger tap = middle click (off), Ignore Magic Mouse edge fingers (on)
-- **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Close all Finder windows on middle-click (off by default)
+- **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Middle-click Finder Dock icon to close all windows (off by default)
 - **Below the Dock section (no heading):** Auto-hide menu bar icon (off; hides the icon 10 s after closing the panel and launching ClickKit again reveals it while the engine keeps running), Launch at login (off unless already registered; a human click in the panel is the simplest way; do not silently add login items)
 
 For headless changes, preferences live under `com.yashwanth.clickkit`:
@@ -175,7 +175,7 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
 - Magic Mouse: one-finger click = left click, two-finger click = right click, three-finger click = middle click.
 - Trackpad: two-finger click stays native; three-finger click = middle click; if Three-finger tap = middle click is on, three-finger tap = middle click.
 - Dock: open a disposable app, then middle-click its Dock icon; it quits. Hold Option while middle-clicking to force quit. Three-finger tap quits a Dock icon only when Three-finger tap = middle click is also on.
-- Finder: with a Finder window open, middle-click anywhere in the window or on Finder's own Dock icon; all Finder windows close, Finder stays running with its Dock dot, and middle-clicking Finder's Dock icon never quits Finder (only when Close all Finder windows on middle-click is on).
+- Finder: with a Finder window open, middle-click Finder's own Dock icon (only when Close all Finder windows on middle-click is on). All Finder windows close, Finder stays running with its Dock dot, and middle-clicking Finder's Dock icon never quits Finder. Middle-clicking inside a Finder window should behave as a normal middle click and must not close windows.
 - If Auto-hide menu bar icon is on: open the panel, close it, wait 10 s (icon hides), run `open -a ClickKit` or launch the app again (icon returns), and confirm gestures still work while hidden.
 
 ## Status file
@@ -221,7 +221,7 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
 - `uninstall.sh` - remove app, preferences, status file, login item, TCC entry
 - `build.sh` - compile Swift sources, compile Icon Composer icon (or fallback `.icns`), sign
 - `make-dmg.sh` - build universal DMG; notarize when Developer ID + `NOTARY_PROFILE` are available
-- `Sources/` - SwiftUI menu bar app (`ClickKitApp`, `ClickKitPanel`, `ClickKitModel`), engine/taps/touch/config/conflict detection, and `DockQuit.swift` (Dock-tile middle-click quit / Finder-window close all)
+- `Sources/` - SwiftUI menu bar app (`ClickKitApp`, `ClickKitPanel`, `ClickKitModel`), engine/taps/touch/config/conflict detection, and `DockQuit.swift` (Dock-tile middle-click quit / Finder Dock-tile close all)
 - `Resources/AppIcon.icon` - Icon Composer document (`cursorarrow` SF Symbol glass glyph on slate, nudged slightly right for optical alignment; white arrow in light, dark, and tinted appearances)
 - `Resources/AppIcon.icns` - checked-in fallback icon for Command Line Tools-only builds
 - `Resources/Info.plist` - bundle metadata

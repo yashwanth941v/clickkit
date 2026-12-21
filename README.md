@@ -59,7 +59,7 @@ Then grant Accessibility permission as above and run `./verify.sh` to confirm se
 | Magic Mouse / trackpad | 3-finger tap | Middle click (optional, off by default) |
 
 - **Dock quit:** middle-click a running app's Dock icon to quit; hold Option to force quit. Finder's own Dock icon is never quit.
-- **Finder windows:** middle-click a Finder window or Finder's Dock icon to close all Finder windows (off by default).
+- **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (off by default).
 - **Magic Mouse edge fingers:** ignores fingers resting on the edge (on by default).
 - **Auto-hide menu bar icon:** hides 10 seconds after the panel closes; launch ClickKit again to reveal it.
 
@@ -73,7 +73,7 @@ ClickKit's menu bar panel has these toggles:
 - Ignore Magic Mouse edge fingers
 - Middle-click Dock icon to quit
 - Hold Option to force quit
-- Close all Finder windows on middle-click
+- Middle-click Finder Dock icon to close all windows
 - Auto-hide menu bar icon
 - Launch at login
 
@@ -95,6 +95,6 @@ ClickKit is free software under the **GNU General Public License v3.0**; see `LI
 - Middle-click recognition, touch-frame tracking, and the in-place event-rewrite technique are adapted from [MiddleClick](https://github.com/artginzburg/MiddleClick) by Clément Beffa, Alex Galonsky, Carlos E. Hernandez, Pascâl Hartmann, Arthur Ginzburg, and contributors (GPL-3.0).
 - Dock-tile middle-click quit/force quit, the conservative Dock item lookup, and the per-contact three-finger tap recognizer are adapted from [MiddleQuit](https://github.com/LoopyDev/MiddleQuit), Copyright (C) 2025-2026 LoopyDev, licensed under GPL-3.0 or later. ClickKit uses its own name, icon, panel, and implementation; MiddleQuit's branding is not used.
 - MiddleQuit's Dock quit and Finder close-all behavior require no permission beyond Accessibility.
-- The two-finger right-click feature, Magic Mouse-only edge safe area, Finder middle-click close-all, device classification, conflict detection, SwiftUI panel, Icon Composer icon, lifecycle/self-healing code, and menu were written for this project.
+- The two-finger right-click feature, Magic Mouse-only edge safe area, Finder Dock-icon close-all, device classification, conflict detection, SwiftUI panel, Icon Composer icon, lifecycle/self-healing code, and menu were written for this project.
 
 Not affiliated with or endorsed by Apple.
