@@ -7,6 +7,9 @@ import CoreFoundation
 // Magic Mouse / trackpad surface. Only the finger count and normalized touch
 // positions (to ignore fingers resting in the outer edge band) are read here.
 // Nothing is stored, logged, or sent anywhere.
+//
+// Adapted from MiddleClick (https://github.com/artginzburg/MiddleClick),
+// GPL-3.0. Modified for ClickKit, 2026. See CREDITS.md and LICENSE.
 
 typealias MTFrameCallback = @convention(c) (
     _ device: UnsafeRawPointer?,

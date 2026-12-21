@@ -12,8 +12,9 @@ enum DockQuitAction {
 ///
 /// Dock middle-click quit behavior and the conservative Dock-tile lookup are
 /// modeled after MiddleQuit (https://github.com/LoopyDev/MiddleQuit),
-/// Copyright (C) 2025-2026 LoopyDev, GPL-3.0. Reimplemented for ClickKit's
-/// panel and event taps.
+/// Copyright (C) 2025-2026 LoopyDev, GPL-3.0 or later. Reimplemented for
+/// ClickKit's panel and event taps and modified for ClickKit, 2026.
+/// See CREDITS.md and LICENSE.
 enum DockQuitPolicy {
     static func action(for flags: CGEventFlags, config: Config.Snapshot) -> DockQuitAction? {
         guard config.dockQuitEnabled else { return nil }

@@ -27,10 +27,12 @@ struct TouchState {
 /// state here is lock-protected.
 ///
 /// The touch-frame pipeline and middle-click recognition are adapted from
-/// MiddleClick (https://github.com/artginzburg/MiddleClick), GPL-3.0. The
-/// per-contact three-finger tap recognizer is adapted from MiddleQuit
+/// MiddleClick (https://github.com/artginzburg/MiddleClick), created by
+/// Clément Beffa, maintained by Arthur Ginzburg and contributors, GPL-3.0.
+/// The per-contact three-finger tap recognizer is adapted from MiddleQuit
 /// (https://github.com/LoopyDev/MiddleQuit), Copyright (C) 2025-2026 LoopyDev,
-/// GPL-3.0. Only finger counts and normalized touch positions are inspected
+/// GPL-3.0 or later. Modified for ClickKit, 2026. See CREDITS.md and LICENSE.
+/// Only finger counts and normalized touch positions are inspected
 /// transiently in memory. Nothing is stored, logged, or sent anywhere.
 final class TouchMonitor: @unchecked Sendable {
     static let shared = TouchMonitor()

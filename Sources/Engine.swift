@@ -2,6 +2,9 @@ import AppKit
 import IOKit
 
 /// Owns the touch monitor, the event tap, and all lifecycle handling:
+/// Session-switch handling includes a workaround adapted from MiddleClick
+/// (https://github.com/artginzburg/MiddleClick), GPL-3.0, modified for
+/// ClickKit, 2026. See CREDITS.md and LICENSE.
 /// wake from sleep, Magic Mouse reconnect, and fast user switching.
 ///
 /// Every public method is called on the main thread.

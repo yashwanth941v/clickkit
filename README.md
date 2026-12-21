@@ -90,10 +90,10 @@ ClickKit warns when a macOS setting conflicts with an enabled gesture: Three Fin
 
 ## Credits and license
 
-ClickKit is free software under the **GNU General Public License v3.0**; see `LICENSE`. Public binary distributions must keep the corresponding source available under GPL-3.0 with these notices intact.
+ClickKit is free software under the **GNU General Public License v3.0**; see `LICENSE` and [`CREDITS.md`](CREDITS.md). Public binary distributions must keep the corresponding source available under GPL-3.0 with these notices intact.
 
 - Middle-click recognition, touch-frame tracking, and the in-place event-rewrite technique are adapted from [MiddleClick](https://github.com/artginzburg/MiddleClick) by Clément Beffa, Alex Galonsky, Carlos E. Hernandez, Pascâl Hartmann, Arthur Ginzburg, and contributors (GPL-3.0).
-- Dock-tile middle-click quit/force quit, the conservative Dock item lookup, and the per-contact three-finger tap recognizer are adapted from [MiddleQuit](https://github.com/LoopyDev/MiddleQuit), Copyright (C) 2025-2026 LoopyDev, licensed under GPL-3.0 or later. ClickKit uses its own name, icon, panel, and implementation; MiddleQuit's branding is not used.
+- Dock-tile middle-click quit/force quit, the conservative Dock item lookup, Finder close-all from the Dock, and the per-contact three-finger tap recognizer are adapted from [MiddleQuit](https://github.com/LoopyDev/MiddleQuit), Copyright (C) 2025-2026 LoopyDev, licensed under GPL-3.0 or later. ClickKit uses its own name, icon, panel, and implementation; MiddleQuit's branding is not used.
 - MiddleQuit's Dock quit and Finder close-all behavior require no permission beyond Accessibility.
 - The two-finger right-click feature, Magic Mouse-only edge safe area, Finder Dock-icon close-all, device classification, conflict detection, SwiftUI panel, Icon Composer icon, lifecycle/self-healing code, and menu were written for this project.
 

@@ -6,7 +6,9 @@ import CoreGraphics
 /// - three fingers down + click -> middle click
 ///
 /// The middle-click technique is adapted from MiddleClick
-/// (https://github.com/artginzburg/MiddleClick), GPL-3.0.
+/// (https://github.com/artginzburg/MiddleClick), created by Clément Beffa,
+/// maintained by Arthur Ginzburg and contributors, GPL-3.0.
+/// Modified for ClickKit, 2026. See CREDITS.md and LICENSE.
 ///
 /// There is no polling and no synthetic click: the original mouse-down event
 /// is changed from left/right to the target button inside the event tap

@@ -31,6 +31,7 @@ echo "==> Creating DMG"
 rm -rf "$STAGE"
 mkdir -p "$STAGE" "$DIST"
 ditto "$APP" "$STAGE/ClickKit.app"
+cp "$ROOT/LICENSE" "$ROOT/CREDITS.md" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
 hdiutil create -volname "ClickKit" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null

@@ -246,5 +246,5 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
 - Do not enable Launch at login behind the user's back.
 - Do not delete unrelated apps, preferences, or login items.
 - Do not claim the app is working until verification passes (status shows Accessibility granted and no conflicts) and the user confirms the physical gestures.
-- Do not remove or rewrite `LICENSE`, `AGENTS.md`, or the GPL-3.0 credits in `README.md`. ClickKit adapts GPL-3.0 code from MiddleClick and MiddleQuit; any public binary distribution must keep the corresponding source available under GPL-3.0 with those notices intact.
+- Do not remove or rewrite `LICENSE`, `CREDITS.md`, `AGENTS.md`, or the GPL-3.0 credits in `README.md`. ClickKit adapts GPL-3.0 code from MiddleClick and MiddleQuit; any public binary distribution must keep the corresponding source available under GPL-3.0 with those notices intact.
 - Use `sudo` only if the user explicitly approves and `/Applications` is not writable (prefer installing to `~/Applications` instead).
