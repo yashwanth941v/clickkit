@@ -9,7 +9,7 @@ Install **ClickKit**, a tiny macOS menu bar utility that adds:
 - **Magic Mouse:** two-finger right click and three-finger middle click
 - **Trackpad:** three-finger middle click only (two-finger right click and edge behavior stay native in System Settings)
 - Optional three-finger tap for middle click (off by default)
-- Optional Magic Mouse edge and palm safe area so a finger resting on the edge or a palm resting at the rear does not turn a single-finger click into a right click or count as an extra finger (on by default, Magic Mouse only)
+- Optional Magic Mouse edge and palm safe area so a finger resting on the edge or a palm resting at the rear does not turn a single-finger click into a right click (on by default, Magic Mouse only). Edge/palm filtering applies only to the two-finger right click; three-finger click and three-finger tap use the raw finger count so they work anywhere on the surface.
 - Optional auto-hide menu bar icon: hides the icon 10 seconds after the panel closes; launching ClickKit again brings it back while the app keeps running.
 - **Dock quit:** middle-click or three-finger tap a running app's Dock icon to quit it; hold Option to force quit (on by default).
 - **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).

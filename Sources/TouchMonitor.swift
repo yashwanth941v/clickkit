@@ -16,8 +16,10 @@ struct TouchState {
 
 /// Tracks fingers on each MultitouchSupport device separately, because Magic
 /// Mouse and trackpad get different treatment:
-/// - Magic Mouse: edge-filtered finger count drives optional two-finger right
-///   click, three-finger middle click, and touch gestures.
+/// - Magic Mouse: the edge/palm-filtered finger count drives optional
+///   two-finger right click, so resting fingers do not fake a second finger.
+///   Three-finger middle click and three-finger tap use the raw finger count
+///   so they work anywhere on the surface.
 /// - Trackpad: fingers are counted natively (no edge filtering, no right-click
 ///   conversion; macOS System Settings own two-finger right click). ClickKit
 ///   only adds middle click and Dock quitting.
@@ -192,9 +194,7 @@ final class TouchMonitor: @unchecked Sendable {
 
     private func tapContacts(
         touches: UnsafeRawPointer?,
-        numberOfTouches: Int32,
-        kind: TouchDeviceKind,
-        config: Config.Snapshot
+        numberOfTouches: Int32
     ) -> [TapContact] {
         guard let touches, numberOfTouches > 0 else { return [] }
         let buffer = touches.assumingMemoryBound(to: MTTouch.self)
@@ -204,10 +204,6 @@ final class TouchMonitor: @unchecked Sendable {
             let touch = buffer[index]
             guard Self.touchingStages.contains(touch.stage) else { continue }
             let position = touch.normalizedVector.position
-            if kind == .mouse, config.edgeSafeAreaEnabled,
-               !isActivePosition(position, config: config) {
-                continue
-            }
             contacts.append(TapContact(id: touch.identifier, x: position.x, y: position.y))
         }
         return contacts
@@ -248,12 +244,7 @@ final class TouchMonitor: @unchecked Sendable {
         state.activeCount = activeCount
 
         if shouldTrackTap(config) {
-            let contacts = tapContacts(
-                touches: touches,
-                numberOfTouches: numberOfTouches,
-                kind: state.kind,
-                config: config
-            )
+            let contacts = tapContacts(touches: touches, numberOfTouches: numberOfTouches)
             tapped = state.tap.update(contacts: contacts, time: timestamp)
         } else {
             state.tap.reset()
