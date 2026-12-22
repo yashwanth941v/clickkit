@@ -83,14 +83,6 @@ final class ClickKitModel {
         }
     }
 
-    var stopBackgroundAppOnDockMiddleClick: Bool {
-        didSet {
-            guard stopBackgroundAppOnDockMiddleClick != oldValue else { return }
-            Config.shared.stopBackgroundAppOnDockMiddleClick = stopBackgroundAppOnDockMiddleClick
-            writeStatus()
-        }
-    }
-
     // MARK: - Observable state
 
     private(set) var isAccessibilityGranted = false
@@ -119,7 +111,6 @@ final class ClickKitModel {
         dockQuitEnabled = config.dockQuitEnabled
         dockForceQuitEnabled = config.dockForceQuitEnabled
         closeFinderWindowsOnMiddleClick = config.closeFinderWindowsOnMiddleClick
-        stopBackgroundAppOnDockMiddleClick = config.stopBackgroundAppOnDockMiddleClick
         launchAtLogin = Self.launchAtLoginEnabled
     }
 
@@ -324,7 +315,6 @@ final class ClickKitModel {
             "dockQuitEnabled": dockQuitEnabled,
             "dockForceQuitEnabled": dockForceQuitEnabled,
             "closeFinderWindowsOnMiddleClick": closeFinderWindowsOnMiddleClick,
-            "stopBackgroundAppOnDockMiddleClick": stopBackgroundAppOnDockMiddleClick,
             "launchAtLogin": launchAtLogin,
             "conflicts": conflicts.map(\.rawValue),
             "updatedAt": ISO8601DateFormatter().string(from: Date())

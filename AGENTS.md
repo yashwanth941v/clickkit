@@ -12,10 +12,9 @@ Install **ClickKit**, a tiny macOS menu bar utility that adds:
 - Optional Magic Mouse edge and palm safe area so a finger resting on the edge or a palm resting at the rear does not turn a single-finger click into a right click (on by default, Magic Mouse only). Edge/palm filtering applies only to the two-finger right click; three-finger click uses the raw finger count so it works anywhere on the surface.
 - Optional auto-hide menu bar icon: hides the icon 10 seconds after the panel closes; launching ClickKit again brings it back while the app keeps running.
 - **Dock quit:** middle-click a running app's Dock icon to quit it; hold Option to force quit (on by default). On a trackpad, a three-finger tap quits the Dock app too when Tap to click is on.
-- **Running in Background (macOS 27):** when an app's main process quits but its Dock icon stays as "Running in Background", middle-click that icon again to stop the remaining background activity and remove the icon (on by default; only active while "Middle-click Dock icon to quit" is on). The first middle-click quits the app; the second stops the background work.
 - **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).
 
-ClickKit is a menu bar-only (`LSUIElement`) SwiftUI + AppKit app. Accessibility permission can only be granted by a human in System Settings; everything else is scriptable. The Running in Background stop runs off the event-tap thread: it uses private LaunchServices calls to find the exited record and stop its subordinate/related coalition processes (the same coalition PIDs Dock's "Stop Running in Background" force-quit uses), and falls back to pressing the Dock's own localized "Stop Running in Background" menu item if the app is still alive afterward.
+ClickKit is a menu bar-only (`LSUIElement`) SwiftUI + AppKit app. Accessibility permission can only be granted by a human in System Settings; everything else is scriptable.
 
 ## Supported environment
 
@@ -130,7 +129,7 @@ Only the user can change these in System Settings. The app's alert has an **Open
 The user can toggle these in ClickKit's panel (defaults in parentheses):
 
 - **Mouse & Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Ignore Magic Mouse edge and palm fingers (on). Trackpad three-finger tap is automatic and has no ClickKit toggle: it follows macOS System Settings > Trackpad > Tap to click (read, never written by ClickKit).
-- **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Middle-click Finder Dock icon to close all windows (on), Middle-click "Running in Background" icon to stop it (on; disabled while Dock quit is off)
+- **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Middle-click Finder Dock icon to close all windows (on)
 - **Below the Dock section (no heading):** Auto-hide menu bar icon (off; hides the icon 10 s after closing the panel and launching ClickKit again reveals it while the engine keeps running), Launch at login (off unless already registered; a human click in the panel is the simplest way; do not silently add login items)
 
 For headless changes, preferences live under `com.yashwanth.clickkit`:
@@ -141,7 +140,6 @@ defaults write com.yashwanth.clickkit edgeSafeAreaEnabled -bool false
 defaults write com.yashwanth.clickkit dockQuitEnabled -bool true
 defaults write com.yashwanth.clickkit dockForceQuitEnabled -bool true
 defaults write com.yashwanth.clickkit closeFinderWindowsOnMiddleClick -bool true
-defaults write com.yashwanth.clickkit stopBackgroundAppOnDockMiddleClick -bool true
 ```
 
 The app reads toggle changes in the panel immediately; `edgeMargin` (default `0.05`, clamped `0...0.25`, Magic Mouse only) and `palmMargin` (default `0.45`, clamped `0...0.6`, rear palm-rest band, Magic Mouse only) are read at launch. Quit and reopen ClickKit after editing defaults directly, for example `pkill -x ClickKit && open /Applications/ClickKit.app`.
@@ -154,7 +152,7 @@ If you have the repo checkout and tools, run:
 ./verify.sh
 ```
 
-It must exit 0. Checks: app installed, signature valid, bundle id/version, running process, status file present, Accessibility granted, no conflicting settings. `verify.sh` also prints gesture toggles, Dock options (including the Running in Background stop option), auto-hide state, and launch-at-login state.
+It must exit 0. Checks: app installed, signature valid, bundle id/version, running process, status file present, Accessibility granted, no conflicting settings. `verify.sh` also prints gesture toggles, auto-hide state, and launch-at-login state.
 
 For a DMG-only install without the repo/tools, verify manually:
 
@@ -175,7 +173,7 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
 
 - Magic Mouse: one-finger click = left click, two-finger click = right click, three-finger click = middle click. A three-finger tap does nothing.
 - Trackpad: two-finger click stays native; three-finger click = middle click. With System Settings > Trackpad > Tap to click on, three-finger tap = middle click; with Tap to click off, three-finger tap does nothing.
-- Dock: open a disposable app, then middle-click its Dock icon; it quits. Hold Option while middle-clicking to force quit. On a trackpad, three-finger tap quits a Dock icon too when Tap to click is on. If the app stays in the Dock as "Running in Background" after quitting, middle-click its Dock icon again; the remaining background activity stops and the icon leaves the Dock (when Middle-click "Running in Background" icon to stop it is on, which is the default).
+- Dock: open a disposable app, then middle-click its Dock icon; it quits. Hold Option while middle-clicking to force quit. On a trackpad, three-finger tap quits a Dock icon too when Tap to click is on.
 - Finder: with a Finder window open, middle-click Finder's own Dock icon (only when Middle-click Finder Dock icon to close all windows is on, which is the default). All Finder windows close, Finder stays running with its Dock dot, and middle-clicking Finder's Dock icon never quits Finder. Middle-clicking inside a Finder window should behave as a normal middle click and must not close windows.
 - If Auto-hide menu bar icon is on: open the panel, close it, wait 10 s (icon hides), run `open -a ClickKit` or launch the app again (icon returns), and confirm gestures still work while hidden.
 
@@ -199,14 +197,13 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
   "middleClickEnabled": true,
   "pid": 12345,
   "rightClickEnabled": true,
-  "stopBackgroundAppOnDockMiddleClick": true,
   "threeFingerTapEnabled": false,
-  "updatedAt": "2026-12-22T11:00:00Z",
-  "version": "2.3.10"
+  "updatedAt": "2026-12-20T11:00:00Z",
+  "version": "2.3.11"
 }
 ```
 
-`threeFingerTapEnabled` in the status file is derived, not a ClickKit preference: it is `true` when the system trackpad **Tap to click** preference is on. Trackpad three-finger tap also requires `middleClickEnabled` to actually act. `stopBackgroundAppOnDockMiddleClick` is the macOS 27 Running in Background option; it only acts while `dockQuitEnabled` is also `true`.
+`threeFingerTapEnabled` in the status file is derived, not a ClickKit preference: it is `true` when the system trackpad **Tap to click** preference is on. Trackpad three-finger tap also requires `middleClickEnabled` to actually act.
 
 ## Useful commands
 
@@ -225,7 +222,7 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
 - `uninstall.sh` - remove app, preferences, status file, login item, TCC entry
 - `build.sh` - compile Swift sources, compile Icon Composer icon (or fallback `.icns`), sign
 - `make-dmg.sh` - build universal DMG; notarize when Developer ID + `NOTARY_PROFILE` are available
-- `Sources/` - SwiftUI menu bar app (`ClickKitApp`, `ClickKitPanel`, `ClickKitModel`), engine/taps/touch/config/conflict detection, and `DockQuit.swift` (Dock-tile middle-click quit / Running in Background stop / Finder Dock-tile close all)
+- `Sources/` - SwiftUI menu bar app (`ClickKitApp`, `ClickKitPanel`, `ClickKitModel`), engine/taps/touch/config/conflict detection, and `DockQuit.swift` (Dock-tile middle-click quit / Finder Dock-tile close all)
 - `Resources/AppIcon.icon` - Icon Composer document (`cursorarrow` SF Symbol glass glyph on slate, nudged slightly right for optical alignment; white arrow in light, dark, and tinted appearances)
 - `Resources/AppIcon.icns` - checked-in fallback icon for Command Line Tools-only builds
 - `Resources/Info.plist` - bundle metadata

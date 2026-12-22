@@ -39,8 +39,7 @@ either project.
 
 ## Original ClickKit work
 
-The two-finger right-click feature, Magic Mouse edge safe area, macOS 27
-Running in Background Dock stop, trackpad three-finger tap, device
+The two-finger right-click feature and Magic Mouse edge safe area, device
 classification, conflict detection, SwiftUI panel and menu, Icon Composer
 icon, lifecycle and self-healing code, build and verification scripts were
 written for ClickKit.

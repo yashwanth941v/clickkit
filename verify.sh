@@ -121,7 +121,6 @@ emit("info", "Three-finger middle click: " + ("on" if data.get("middleClickEnabl
 emit("info", "Three-finger tap = middle click (trackpad only, follows macOS Tap to click): " + ("on" if data.get("threeFingerTapEnabled") else "off"))
 emit("info", "Ignore Magic Mouse edge and palm fingers: " + ("on" if data.get("edgeSafeAreaEnabled") else "off"))
 emit("info", "Quit apps from the Dock: " + ("on" if data.get("dockQuitEnabled") else "off") + (" (Option = force quit)" if data.get("dockForceQuitEnabled") else ""))
-emit("info", "Stop 'Running in Background' Dock app on middle-click: " + ("on" if data.get("stopBackgroundAppOnDockMiddleClick") else "off"))
 emit("info", "Close Finder windows from Finder Dock icon: " + ("on" if data.get("closeFinderWindowsOnMiddleClick") else "off"))
 emit("info", "Auto-hide menu bar icon: " + ("on" if data.get("autoHideMenuBarIcon") else "off"))
 emit("info", "Launch at login: " + ("on" if data.get("launchAtLogin") else "off"))
