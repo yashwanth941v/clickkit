@@ -16,6 +16,7 @@ final class Config: @unchecked Sendable {
         var dockQuitEnabled: Bool
         var dockForceQuitEnabled: Bool
         var closeFinderWindowsOnMiddleClick: Bool
+        var stopBackgroundAppOnDockMiddleClick: Bool
         var edgeMargin: Float
         var palmMargin: Float
     }
@@ -28,6 +29,7 @@ final class Config: @unchecked Sendable {
         static let dockQuitEnabled = "dockQuitEnabled"
         static let dockForceQuitEnabled = "dockForceQuitEnabled"
         static let closeFinderWindowsOnMiddleClick = "closeFinderWindowsOnMiddleClick"
+        static let stopBackgroundAppOnDockMiddleClick = "stopBackgroundAppOnDockMiddleClick"
         static let edgeMargin = "edgeMargin"
         static let palmMargin = "palmMargin"
     }
@@ -64,6 +66,7 @@ final class Config: @unchecked Sendable {
             dockQuitEnabled: Self.storedBool(forKey: Keys.dockQuitEnabled, default: true),
             dockForceQuitEnabled: Self.storedBool(forKey: Keys.dockForceQuitEnabled, default: true),
             closeFinderWindowsOnMiddleClick: Self.storedBool(forKey: Keys.closeFinderWindowsOnMiddleClick, default: true),
+            stopBackgroundAppOnDockMiddleClick: Self.storedBool(forKey: Keys.stopBackgroundAppOnDockMiddleClick, default: true),
             edgeMargin: min(0.25, max(0.0, storedEdgeMargin)),
             palmMargin: min(0.6, max(0.0, storedPalmMargin))
         )
@@ -147,6 +150,16 @@ final class Config: @unchecked Sendable {
             state.closeFinderWindowsOnMiddleClick = newValue
             lock.unlock()
             defaults.set(newValue, forKey: Keys.closeFinderWindowsOnMiddleClick)
+        }
+    }
+
+    var stopBackgroundAppOnDockMiddleClick: Bool {
+        get { snapshot().stopBackgroundAppOnDockMiddleClick }
+        set {
+            lock.lock()
+            state.stopBackgroundAppOnDockMiddleClick = newValue
+            lock.unlock()
+            defaults.set(newValue, forKey: Keys.stopBackgroundAppOnDockMiddleClick)
         }
     }
 }

@@ -61,6 +61,7 @@ Then grant Accessibility permission as above and run `./verify.sh` to confirm se
 
 - **Trackpad three-finger tap:** follows System Settings > Trackpad > Tap to click automatically, with no separate ClickKit toggle. It is trackpad-only; Magic Mouse taps are ignored.
 - **Dock quit:** middle-click a running app's Dock icon to quit; hold Option to force quit. Finder's own Dock icon is never quit.
+- **Running in Background (macOS 27):** if an app quits but stays in the Dock as "Running in Background", middle-click its icon again to stop the background activity and remove it (on by default). The first click still quits the app.
 - **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).
 - **Magic Mouse edge and palm fingers:** ignores fingers resting on the edge or the rear palm-rest area (on by default).
 - **Auto-hide menu bar icon:** hides 10 seconds after the panel closes; launch ClickKit again to reveal it.
@@ -75,6 +76,7 @@ ClickKit's menu bar panel has these toggles:
 - Middle-click Dock icon to quit
 - Hold Option to force quit
 - Middle-click Finder Dock icon to close all windows
+- Middle-click "Running in Background" icon to stop it
 - Auto-hide menu bar icon
 - Launch at login
 
@@ -98,6 +100,6 @@ ClickKit is free software under the **GNU General Public License v3.0**; see `LI
 - Middle-click recognition, touch-frame tracking, and the in-place event-rewrite technique are adapted from [MiddleClick](https://github.com/artginzburg/MiddleClick) by Clément Beffa, Alex Galonsky, Carlos E. Hernandez, Pascâl Hartmann, Arthur Ginzburg, and contributors (GPL-3.0).
 - Dock-tile middle-click quit/force quit, the conservative Dock item lookup, Finder close-all from the Dock, and the per-contact three-finger tap recognizer are adapted from [MiddleQuit](https://github.com/LoopyDev/MiddleQuit), Copyright (C) 2025-2026 LoopyDev, licensed under GPL-3.0 or later. ClickKit uses its own name, icon, panel, and implementation; MiddleQuit's branding is not used.
 - MiddleQuit's Dock quit and Finder close-all behavior require no permission beyond Accessibility.
-- The two-finger right-click feature, Magic Mouse-only edge safe area, Finder Dock-icon close-all, device classification, conflict detection, SwiftUI panel, Icon Composer icon, lifecycle/self-healing code, and menu were written for this project.
+- The two-finger right-click feature, Magic Mouse-only edge safe area, Finder Dock-icon close-all, macOS 27 Running in Background stop, trackpad three-finger tap, device classification, conflict detection, SwiftUI panel, Icon Composer icon, lifecycle/self-healing code, and menu were written for this project.
 
 Not affiliated with or endorsed by Apple.

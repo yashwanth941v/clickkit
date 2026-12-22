@@ -28,11 +28,122 @@ enum DockQuitPolicy {
     }
 }
 
-/// Resolves a screen point over the Dock to the one running app whose Dock tile
-/// it is, using Accessibility. Folders, minimized windows, the Trash, and
-/// Finder itself are skipped because they are not ordinary quittable apps.
+/// Stops a macOS 27 app that already quit its main process but is still kept
+/// in the Dock as "Running in Background". LaunchServices retains such an app
+/// until its coalition processes, child apps, or loaded jobs go away. The
+/// private LaunchServices calls below are the same ones `lsappinfo kill` uses;
+/// Dock's own "Stop Running in Background" menu item remains the fallback when
+/// they are unavailable.
+private enum LaunchServicesBackground {
+    private typealias CopyMatchingApplications = @convention(c) (UInt32, CFDictionary) -> Unmanaged<CFArray>?
+    private typealias CopyApplicationInformation = @convention(c) (UInt32, CFTypeRef, CFArray?) -> Unmanaged<CFDictionary>?
+    private typealias KillApplication = @convention(c) (UInt32, CFTypeRef, UInt32) -> Int32
+
+    private struct Symbols {
+        let copyMatchingApplications: CopyMatchingApplications
+        let copyApplicationInformation: CopyApplicationInformation
+        let killApplication: KillApplication
+    }
+
+    /// kLSCurrentSessionID, the session Dock passes to _LSKillApplication.
+    private static let session: UInt32 = 0xFFFF_FFFE
+    private static let includeExitedKey =
+        "LSApplicationCopyMatchingApplicationsIncludeExitedApplicationsKey" as CFString
+    /// _LSKillApplication options: stop child apps (8) and processes in the
+    /// app's coalition (16), like `lsappinfo kill -childapps -coalition`.
+    private static let killOptions: UInt32 = 8 | 16
+    private static let applicationNotFound: Int32 = -600
+    private static let debugLogging = ProcessInfo.processInfo.environment["CLICKKIT_DEBUG"] == "1"
+
+    private static let symbols: Symbols? = {
+        guard let bundle = CFBundleGetBundleWithIdentifier("com.apple.CoreServices" as CFString),
+              let copyMatchingPtr = CFBundleGetFunctionPointerForName(bundle, "_LSCopyMatchingApplications" as CFString),
+              let copyInfoPtr = CFBundleGetFunctionPointerForName(bundle, "_LSCopyApplicationInformation" as CFString),
+              let killPtr = CFBundleGetFunctionPointerForName(bundle, "_LSKillApplication" as CFString)
+        else {
+            if debugLogging { log("LaunchServices symbols unavailable") }
+            return nil
+        }
+        return Symbols(
+            copyMatchingApplications: unsafeBitCast(copyMatchingPtr, to: CopyMatchingApplications.self),
+            copyApplicationInformation: unsafeBitCast(copyInfoPtr, to: CopyApplicationInformation.self),
+            killApplication: unsafeBitCast(killPtr, to: KillApplication.self)
+        )
+    }()
+
+    /// ASNs for exited records of this bundle, newest first. Running apps are
+    /// returned by the same query but have no LSApplicationExitedTimeKey, so
+    /// they are excluded and can never be targeted by the kill path.
+    static func exitedApplicationASNs(for bundleURL: URL) -> [CFTypeRef] {
+        guard let symbols else { return [] }
+        let options = [includeExitedKey: kCFBooleanTrue] as CFDictionary
+        guard let arrayRef = symbols.copyMatchingApplications(session, options) else {
+            if debugLogging { log("LSCopyMatchingApplications returned nil") }
+            return []
+        }
+        let array = arrayRef.takeRetainedValue() as [CFTypeRef]
+
+        let target = bundleURL.standardizedFileURL.resolvingSymlinksInPath()
+        var matches: [(asn: CFTypeRef, exited: Date)] = []
+        for asn in array {
+            guard let infoRef = symbols.copyApplicationInformation(session, asn, nil) else { continue }
+            let info = infoRef.takeRetainedValue() as NSDictionary
+            guard let path = info["LSBundlePath"] as? String, !path.isEmpty else { continue }
+            let url = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
+            guard url == target else { continue }
+            guard let exited = info["LSApplicationExitedTimeKey"] as? Date else { continue }
+            matches.append((asn, exited))
+        }
+        if debugLogging { log("exited ASNs for \(target.lastPathComponent): \(matches.count) of \(array.count)") }
+        return matches.sorted { $0.exited > $1.exited }.map(\.asn)
+    }
+
+    static func stop(_ asns: [CFTypeRef]) -> Bool {
+        guard let symbols, !asns.isEmpty else { return false }
+        var stopped = false
+        for asn in asns {
+            let status = symbols.killApplication(session, asn, killOptions)
+            if debugLogging { log("LSKillApplication(\(asn), \(killOptions)) = \(status)") }
+            if status == 0 || status == applicationNotFound {
+                stopped = true
+            }
+        }
+        return stopped
+    }
+}
+
+/// Resolves a screen point over the Dock to the app whose Dock tile it is,
+/// using Accessibility. Folders, minimized windows, the Trash, and Finder
+/// itself are skipped because they are not ordinary quittable apps.
 final class DockQuitter {
     private let systemWide = AXUIElementCreateSystemWide()
+    private let backgroundStopQueue = DispatchQueue(
+        label: "com.yashwanth.clickkit.background-stop",
+        qos: .userInitiated
+    )
+
+    private struct DockTile {
+        let element: AXUIElement
+        let url: URL
+        let isApplicationRunning: Bool
+    }
+
+    /// Localized title of the macOS 27 Dock menu item that stops an app that
+    /// is still running in the background after its main process quit.
+    private static let stopInBackgroundTitles: Set<String> = {
+        var titles: Set<String> = ["Stop Running in Background"]
+        if let dockBundle = Bundle(path: "/System/Library/CoreServices/Dock.app") {
+            let localized = dockBundle.localizedString(
+                forKey: "STOP_RUNNING_IN_BACKGROUND",
+                value: nil,
+                table: "DockMenus"
+            )
+            if !localized.isEmpty, localized != "STOP_RUNNING_IN_BACKGROUND" {
+                titles.insert(localized)
+            }
+        }
+        return titles
+    }()
 
     private var dockPID: pid_t? {
         NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
@@ -41,7 +152,7 @@ final class DockQuitter {
     /// True when the point resolves to Finder's own Dock tile. Finder cannot be
     /// quit normally, so a middle click there closes all Finder windows instead.
     func isFinderDockTile(at point: CGPoint) -> Bool {
-        guard let tileURL = dockTileURL(at: point),
+        guard let tileURL = dockTile(at: point)?.url,
               let finderURL = NSRunningApplication
                   .runningApplications(withBundleIdentifier: FinderWindowController.bundleIdentifier)
                   .first?.bundleURL else { return false }
@@ -50,8 +161,8 @@ final class DockQuitter {
     }
 
     func runningAppPID(at point: CGPoint) -> pid_t? {
-        guard let tileURL = dockTileURL(at: point) else { return nil }
-        guard let pid = runningAppPID(matchingBundleURL: tileURL) else { return nil }
+        guard let tile = dockTile(at: point) else { return nil }
+        guard let pid = runningAppPID(matchingBundleURL: tile.url) else { return nil }
 
         // Finder is always running and must never be quit from its Dock tile.
         // Ignoring it here lets the middle click pass through untouched.
@@ -61,7 +172,75 @@ final class DockQuitter {
         return pid
     }
 
-    private func dockTileURL(at point: CGPoint) -> URL? {
+    /// Stops a macOS 27 app whose main process has quit but whose Dock tile
+    /// remains as "Running in Background". Returns false when the point is not
+    /// such a tile, so the middle click passes through untouched.
+    func stopBackgroundApp(at point: CGPoint) -> Bool {
+        guard let tile = dockTile(at: point), tile.isApplicationRunning else { return false }
+        let target = tile.url.standardizedFileURL.resolvingSymlinksInPath()
+        let hasLiveProcess = NSWorkspace.shared.runningApplications.contains {
+            !$0.isTerminated &&
+            $0.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == target
+        }
+        guard !hasLiveProcess else { return false }
+
+        // Look up and stop the exited record off the event-tap thread so the
+        // middle click is swallowed immediately without delaying other input.
+        backgroundStopQueue.async { [weak self] in
+            guard let self else { return }
+            let asns = LaunchServicesBackground.exitedApplicationASNs(for: tile.url)
+            guard !asns.isEmpty else { return }
+            if LaunchServicesBackground.stop(asns) {
+                return
+            }
+            // LaunchServices could not stop it; use the Dock's own localized
+            // "Stop Running in Background" menu item as a fallback.
+            self.stopBackgroundAppViaDockMenu(tile: tile.element)
+        }
+        return true
+    }
+
+    /// Opens the Dock tile's context menu with AXShowMenu, waits briefly for
+    /// DockHelper to populate it, and presses the stop item if present.
+    private func stopBackgroundAppViaDockMenu(tile: AXUIElement) {
+        guard AXUIElementPerformAction(tile, kAXShowMenuAction as CFString) == .success else { return }
+
+        // The menu is populated asynchronously by DockHelper (~65 ms observed).
+        for _ in 0..<80 {
+            if let item = findStopItem(in: tile) {
+                AXUIElementPerformAction(item, kAXPressAction as CFString)
+                return
+            }
+            usleep(2_000)
+        }
+        dismissMenu()
+    }
+
+    private func findStopItem(in tile: AXUIElement) -> AXUIElement? {
+        guard let tileChildren = children(of: tile) else { return nil }
+        for child in tileChildren {
+            guard stringAttribute(child, kAXRoleAttribute as CFString) == "AXMenu",
+                  let items = children(of: child) else { continue }
+            for item in items where stringAttribute(item, kAXRoleAttribute as CFString) == "AXMenuItem" {
+                let title = stringAttribute(item, kAXTitleAttribute as CFString) ?? ""
+                let enabled = boolAttribute(item, kAXEnabledAttribute as CFString) ?? false
+                if enabled, Self.stopInBackgroundTitles.contains(title) {
+                    return item
+                }
+            }
+        }
+        return nil
+    }
+
+    private func dismissMenu() {
+        let source = CGEventSource(stateID: .hidSystemState)
+        for keyDown in [true, false] {
+            CGEvent(keyboardEventSource: source, virtualKey: 53, keyDown: keyDown)?
+                .post(tap: .cghidEventTap)
+        }
+    }
+
+    private func dockTile(at point: CGPoint) -> DockTile? {
         guard let dockPID else { return nil }
 
         var elementRef: AXUIElement?
@@ -78,7 +257,9 @@ final class DockQuitter {
             }
             if let subrole = stringAttribute(el, kAXSubroleAttribute as CFString),
                subrole == (kAXApplicationDockItemSubrole as String) {
-                return urlAttribute(el, kAXURLAttribute as CFString)
+                guard let url = urlAttribute(el, kAXURLAttribute as CFString) else { return nil }
+                let running = boolAttribute(el, kAXIsApplicationRunningAttribute as CFString) ?? false
+                return DockTile(element: el, url: url, isApplicationRunning: running)
             }
             current = parent(of: el)
         }
@@ -100,6 +281,7 @@ final class DockQuitter {
     private func runningAppPID(matchingBundleURL url: URL) -> pid_t? {
         let target = url.standardizedFileURL.resolvingSymlinksInPath()
         let matches = NSWorkspace.shared.runningApplications.filter {
+            !$0.isTerminated &&
             $0.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == target
         }
         if matches.count == 1, let pid = matches.first?.processIdentifier {
@@ -115,10 +297,22 @@ final class DockQuitter {
         return (value as! AXUIElement)
     }
 
+    private func children(of element: AXUIElement) -> [AXUIElement]? {
+        var value: AnyObject?
+        guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value) == .success else { return nil }
+        return value as? [AXUIElement]
+    }
+
     private func stringAttribute(_ element: AXUIElement, _ attribute: CFString) -> String? {
         var value: AnyObject?
         guard AXUIElementCopyAttributeValue(element, attribute, &value) == .success else { return nil }
         return value as? String
+    }
+
+    private func boolAttribute(_ element: AXUIElement, _ attribute: CFString) -> Bool? {
+        var value: AnyObject?
+        guard AXUIElementCopyAttributeValue(element, attribute, &value) == .success else { return nil }
+        return value as? Bool
     }
 
     private func urlAttribute(_ element: AXUIElement, _ attribute: CFString) -> URL? {
@@ -314,23 +508,37 @@ final class DockQuitTap {
                 }
             }
 
-            guard let action = DockQuitPolicy.action(for: event.flags, config: config),
-                  let pid = quitter.runningAppPID(at: point) else {
+            guard let action = DockQuitPolicy.action(for: event.flags, config: config) else {
                 return Unmanaged.passUnretained(event)
             }
 
-            let now = Date()
-            if let lastQuit, lastQuit.pid == pid, now.timeIntervalSince(lastQuit.time) < 0.6 {
+            if let pid = quitter.runningAppPID(at: point) {
+                let now = Date()
+                if let lastQuit, lastQuit.pid == pid, now.timeIntervalSince(lastQuit.time) < 0.6 {
+                    swallowNextUp = true
+                    return nil
+                }
+                lastQuit = (pid, now)
+                quitter.quit(pid: pid, force: action == .forceQuit)
                 swallowNextUp = true
+                if debugLogging {
+                    log("\(action == .forceQuit ? "force quit" : "quit") Dock app pid \(pid)")
+                }
                 return nil
             }
-            lastQuit = (pid, now)
-            quitter.quit(pid: pid, force: action == .forceQuit)
-            swallowNextUp = true
-            if debugLogging {
-                log("\(action == .forceQuit ? "force quit" : "quit") Dock app pid \(pid)")
+
+            // A tile can remain after its app quit when macOS 27 keeps it
+            // "Running in Background". Stop its remaining work via the Dock.
+            if config.stopBackgroundAppOnDockMiddleClick,
+               quitter.stopBackgroundApp(at: point) {
+                swallowNextUp = true
+                if debugLogging {
+                    log("stopped Dock app running in background at \(point)")
+                }
+                return nil
             }
-            return nil
+
+            return Unmanaged.passUnretained(event)
 
         case .otherMouseUp:
             if swallowNextUp {

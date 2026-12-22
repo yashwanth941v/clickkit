@@ -30,7 +30,7 @@ struct ClickKitPanel: View {
             Divider()
             footer
         }
-        .frame(width: 320)
+        .frame(width: 364)
         .onAppear { model.panelOpened() }
         .onDisappear { model.panelClosed() }
     }
@@ -148,6 +148,8 @@ struct ClickKitPanel: View {
             Toggle("Hold Option to force quit", isOn: $model.dockForceQuitEnabled)
                 .disabled(!model.dockQuitEnabled)
             Toggle("Middle-click Finder Dock icon to close all windows", isOn: $model.closeFinderWindowsOnMiddleClick)
+            Toggle("Middle-click \"Running in Background\" icon to stop it", isOn: $model.stopBackgroundAppOnDockMiddleClick)
+                .disabled(!model.dockQuitEnabled)
         }
         .toggleStyle(.checkbox)
         .font(.callout)
