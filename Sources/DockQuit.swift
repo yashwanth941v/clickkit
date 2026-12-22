@@ -87,10 +87,15 @@ private enum LaunchServicesBackground {
         )
     }()
 
-    /// ASNs for exited records of this bundle, newest first. Running apps are
+    /// ASNs for exited records of this app, newest first. Running apps are
     /// returned by the same query but have no LSApplicationExitedTimeKey, so
     /// they are excluded and can never be targeted by the kill path.
-    static func exitedApplicationASNs(for bundleURL: URL) -> [CFTypeRef] {
+    ///
+    /// Matching is by resolved bundle path first and bundle identifier second,
+    /// because updater-based apps such as Discord put a stub in /Applications
+    /// while the running (or exited) bundle lives in a versioned folder under
+    /// ~/Library/Application Support.
+    static func exitedApplicationASNs(for bundleURL: URL, bundleIdentifier: String? = nil) -> [CFTypeRef] {
         guard let symbols else { return [] }
         let options = [includeExitedKey: kCFBooleanTrue] as CFDictionary
         guard let arrayRef = symbols.copyMatchingApplications(session, options) else {
@@ -100,17 +105,27 @@ private enum LaunchServicesBackground {
         let array = arrayRef.takeRetainedValue() as [CFTypeRef]
 
         let target = bundleURL.standardizedFileURL.resolvingSymlinksInPath()
+        let targetBundleID = bundleIdentifier ?? Bundle(url: bundleURL)?.bundleIdentifier
         var matches: [(asn: CFTypeRef, exited: Date)] = []
         for asn in array {
             guard let infoRef = symbols.copyApplicationInformation(session, asn, nil) else { continue }
             let info = infoRef.takeRetainedValue() as NSDictionary
-            guard let path = info["LSBundlePath"] as? String, !path.isEmpty else { continue }
-            let url = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
-            guard url == target else { continue }
+            let pathMatches: Bool = {
+                guard let path = info["LSBundlePath"] as? String, !path.isEmpty else { return false }
+                let url = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
+                return url == target
+            }()
+            let identifierMatches = targetBundleID.map { id in
+                !id.isEmpty && (info["CFBundleIdentifier"] as? String) == id
+            } ?? false
+            guard pathMatches || identifierMatches else { continue }
             guard let exited = info["LSApplicationExitedTimeKey"] as? Date else { continue }
             matches.append((asn, exited))
         }
-        if debugLogging { log("exited ASNs for \(target.lastPathComponent): \(matches.count) of \(array.count)") }
+        if debugLogging {
+            let name = targetBundleID ?? target.lastPathComponent
+            log("exited ASNs for \(name): \(matches.count) of \(array.count)")
+        }
         return matches.sorted { $0.exited > $1.exited }.map(\.asn)
     }
 
@@ -213,17 +228,20 @@ final class DockQuitter {
     /// True when the point resolves to Finder's own Dock tile. Finder cannot be
     /// quit normally, so a middle click there closes all Finder windows instead.
     func isFinderDockTile(at point: CGPoint) -> Bool {
-        guard let tileURL = dockTile(at: point)?.url,
-              let finderURL = NSRunningApplication
-                  .runningApplications(withBundleIdentifier: FinderWindowController.bundleIdentifier)
-                  .first?.bundleURL else { return false }
+        guard let tileURL = dockTile(at: point)?.url else { return false }
+        if bundleIdentifier(forAppAt: tileURL) == FinderWindowController.bundleIdentifier {
+            return true
+        }
+        guard let finderURL = NSRunningApplication
+            .runningApplications(withBundleIdentifier: FinderWindowController.bundleIdentifier)
+            .first?.bundleURL else { return false }
         return tileURL.standardizedFileURL.resolvingSymlinksInPath()
             == finderURL.standardizedFileURL.resolvingSymlinksInPath()
     }
 
     func runningAppPID(at point: CGPoint) -> pid_t? {
         guard let tile = dockTile(at: point) else { return nil }
-        guard let pid = runningAppPID(matchingBundleURL: tile.url) else { return nil }
+        guard let pid = runningAppPID(forTileURL: tile.url) else { return nil }
 
         // Finder is always running and must never be quit from its Dock tile.
         // Ignoring it here lets the middle click pass through untouched.
@@ -246,21 +264,29 @@ final class DockQuitter {
             return false
         }
         let target = tile.url.standardizedFileURL.resolvingSymlinksInPath()
-        let hasLiveProcess = NSWorkspace.shared.runningApplications.contains {
-            !$0.isTerminated &&
-            $0.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == target
+        let targetBundleID = bundleIdentifier(forAppAt: tile.url)
+        let hasLiveProcess = NSWorkspace.shared.runningApplications.contains { app in
+            guard !app.isTerminated else { return false }
+            if app.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == target { return true }
+            if let targetBundleID, app.bundleIdentifier == targetBundleID { return true }
+            return false
         }
         guard !hasLiveProcess else {
             if debugLogging { log("background stop: \(target.lastPathComponent) still has a live process") }
             return false
         }
-        if debugLogging { log("background stop: checking exited records for \(target.lastPathComponent)") }
+        if debugLogging {
+            log("background stop: checking exited records for \(targetBundleID ?? target.lastPathComponent)")
+        }
 
         // Look up and stop the exited record off the event-tap thread so the
         // middle click is swallowed immediately without delaying other input.
         backgroundStopQueue.async { [weak self] in
             guard let self else { return }
-            let asns = LaunchServicesBackground.exitedApplicationASNs(for: tile.url)
+            let asns = LaunchServicesBackground.exitedApplicationASNs(
+                for: tile.url,
+                bundleIdentifier: targetBundleID
+            )
             guard !asns.isEmpty else { return }
             let attempted = LaunchServicesBackground.stop(asns)
             if attempted {
@@ -269,7 +295,10 @@ final class DockQuitter {
                 // to Dock's own stop item, which has Dock's private entitlements.
                 for _ in 0..<12 {
                     usleep(100_000)
-                    if LaunchServicesBackground.exitedApplicationASNs(for: tile.url).isEmpty {
+                    if LaunchServicesBackground.exitedApplicationASNs(
+                        for: tile.url,
+                        bundleIdentifier: targetBundleID
+                    ).isEmpty {
                         if self.debugLogging {
                             log("background stop: cleared \(tile.url.lastPathComponent)")
                         }
@@ -374,13 +403,29 @@ final class DockQuitter {
         }
     }
 
-    private func runningAppPID(matchingBundleURL url: URL) -> pid_t? {
+    /// Bundle identifier of the app bundle at a Dock tile URL (for example
+    /// com.hnc.Discord for /Applications/Discord.app).
+    private func bundleIdentifier(forAppAt url: URL) -> String? {
+        Bundle(url: url)?.bundleIdentifier
+    }
+
+    /// Matches a Dock tile to its running app. Exact resolved bundle path wins;
+    /// if the tile points at a stub or old copy (as updater-based apps such as
+    /// Discord do), fall back to a unique running app with the same bundle ID.
+    private func runningAppPID(forTileURL url: URL) -> pid_t? {
         let target = url.standardizedFileURL.resolvingSymlinksInPath()
-        let matches = NSWorkspace.shared.runningApplications.filter {
-            !$0.isTerminated &&
+        let running = NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }
+        let pathMatches = running.filter {
             $0.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == target
         }
-        if matches.count == 1, let pid = matches.first?.processIdentifier {
+        if pathMatches.count == 1, let pid = pathMatches.first?.processIdentifier {
+            return pid
+        }
+        guard pathMatches.isEmpty,
+              let bundleID = bundleIdentifier(forAppAt: url),
+              !bundleID.isEmpty else { return nil }
+        let bundleMatches = running.filter { $0.bundleIdentifier == bundleID }
+        if bundleMatches.count == 1, let pid = bundleMatches.first?.processIdentifier {
             return pid
         }
         return nil

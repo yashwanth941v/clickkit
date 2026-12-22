@@ -60,7 +60,7 @@ Then grant Accessibility permission as above and run `./verify.sh` to confirm se
 | Magic Mouse | 3-finger tap | Nothing; only clicking acts |
 
 - **Trackpad three-finger tap:** follows System Settings > Trackpad > Tap to click automatically, with no separate ClickKit toggle. It is trackpad-only; Magic Mouse taps are ignored.
-- **Dock quit:** middle-click a running app's Dock icon to quit; hold Option to force quit. Finder's own Dock icon is never quit.
+- **Dock quit:** middle-click a running app's Dock icon to quit; hold Option to force quit. Finder's own Dock icon is never quit. Works with updater-based apps such as Discord, Slack, and VS Code whose Dock tile points at `/Applications` while the live app runs from a versioned folder.
 - **Running in Background (macOS 27):** if an app quits but stays in the Dock as "Running in Background", middle-click its icon again to stop the background activity and remove it (on by default). The first click still quits the app.
 - **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).
 - **Magic Mouse edge and palm fingers:** ignores fingers resting on the edge or the rear palm-rest area (on by default).

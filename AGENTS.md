@@ -202,7 +202,7 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
   "stopBackgroundAppOnDockMiddleClick": true,
   "threeFingerTapEnabled": false,
   "updatedAt": "2026-12-22T11:00:00Z",
-  "version": "2.3.9"
+  "version": "2.3.10"
 }
 ```
 
