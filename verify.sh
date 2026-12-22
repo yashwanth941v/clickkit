@@ -119,7 +119,7 @@ else:
 emit("info", "Two-finger right click: " + ("on" if data.get("rightClickEnabled") else "off"))
 emit("info", "Three-finger middle click: " + ("on" if data.get("middleClickEnabled") else "off"))
 emit("info", "Three-finger tap: " + ("on" if data.get("threeFingerTapEnabled") else "off"))
-emit("info", "Ignore Magic Mouse edge fingers: " + ("on" if data.get("edgeSafeAreaEnabled") else "off"))
+emit("info", "Ignore Magic Mouse edge and palm fingers: " + ("on" if data.get("edgeSafeAreaEnabled") else "off"))
 emit("info", "Quit apps from the Dock: " + ("on" if data.get("dockQuitEnabled") else "off") + (" (Option = force quit)" if data.get("dockForceQuitEnabled") else ""))
 emit("info", "Close Finder windows from Finder Dock icon: " + ("on" if data.get("closeFinderWindowsOnMiddleClick") else "off"))
 emit("info", "Auto-hide menu bar icon: " + ("on" if data.get("autoHideMenuBarIcon") else "off"))
