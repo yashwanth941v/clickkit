@@ -12,7 +12,7 @@ Install **ClickKit**, a tiny macOS menu bar utility that adds:
 - Optional Magic Mouse edge safe area so a finger resting on the edge does not turn a single-finger click into a right click (on by default, Magic Mouse only)
 - Optional auto-hide menu bar icon: hides the icon 10 seconds after the panel closes; launching ClickKit again brings it back while the app keeps running.
 - **Dock quit:** middle-click or three-finger tap a running app's Dock icon to quit it; hold Option to force quit (on by default).
-- **Finder windows:** middle-click a Finder window or the Finder Dock icon to close all Finder windows (off by default).
+- **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).
 
 ClickKit is a menu bar-only (`LSUIElement`) SwiftUI + AppKit app. Accessibility permission can only be granted by a human in System Settings; everything else is scriptable.
 
@@ -129,7 +129,7 @@ Only the user can change these in System Settings. The app's alert has an **Open
 The user can toggle these in ClickKit's panel (defaults in parentheses):
 
 - **Mouse & Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Three-finger tap = middle click (off), Ignore Magic Mouse edge fingers (on)
-- **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Middle-click Finder Dock icon to close all windows (off by default)
+- **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Middle-click Finder Dock icon to close all windows (on)
 - **Below the Dock section (no heading):** Auto-hide menu bar icon (off; hides the icon 10 s after closing the panel and launching ClickKit again reveals it while the engine keeps running), Launch at login (off unless already registered; a human click in the panel is the simplest way; do not silently add login items)
 
 For headless changes, preferences live under `com.yashwanth.clickkit`:
@@ -175,7 +175,7 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
 - Magic Mouse: one-finger click = left click, two-finger click = right click, three-finger click = middle click.
 - Trackpad: two-finger click stays native; three-finger click = middle click; if Three-finger tap = middle click is on, three-finger tap = middle click.
 - Dock: open a disposable app, then middle-click its Dock icon; it quits. Hold Option while middle-clicking to force quit. Three-finger tap quits a Dock icon only when Three-finger tap = middle click is also on.
-- Finder: with a Finder window open, middle-click Finder's own Dock icon (only when Close all Finder windows on middle-click is on). All Finder windows close, Finder stays running with its Dock dot, and middle-clicking Finder's Dock icon never quits Finder. Middle-clicking inside a Finder window should behave as a normal middle click and must not close windows.
+- Finder: with a Finder window open, middle-click Finder's own Dock icon (only when Middle-click Finder Dock icon to close all windows is on, which is the default). All Finder windows close, Finder stays running with its Dock dot, and middle-clicking Finder's Dock icon never quits Finder. Middle-clicking inside a Finder window should behave as a normal middle click and must not close windows.
 - If Auto-hide menu bar icon is on: open the panel, close it, wait 10 s (icon hides), run `open -a ClickKit` or launch the app again (icon returns), and confirm gestures still work while hidden.
 
 ## Status file
@@ -188,7 +188,7 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
   "autoHideMenuBarIcon": false,
   "build": "3",
   "bundleIdentifier": "com.yashwanth.clickkit",
-  "closeFinderWindowsOnMiddleClick": false,
+  "closeFinderWindowsOnMiddleClick": true,
   "conflicts": [],
   "dockForceQuitEnabled": true,
   "dockQuitEnabled": true,

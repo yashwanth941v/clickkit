@@ -56,7 +56,7 @@ final class Config: @unchecked Sendable {
             autoHideMenuBarIcon: Self.storedBool(forKey: Keys.autoHideMenuBarIcon, default: false),
             dockQuitEnabled: Self.storedBool(forKey: Keys.dockQuitEnabled, default: true),
             dockForceQuitEnabled: Self.storedBool(forKey: Keys.dockForceQuitEnabled, default: true),
-            closeFinderWindowsOnMiddleClick: Self.storedBool(forKey: Keys.closeFinderWindowsOnMiddleClick, default: false),
+            closeFinderWindowsOnMiddleClick: Self.storedBool(forKey: Keys.closeFinderWindowsOnMiddleClick, default: true),
             edgeMargin: min(0.25, max(0.0, storedEdgeMargin))
         )
     }

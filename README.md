@@ -59,7 +59,7 @@ Then grant Accessibility permission as above and run `./verify.sh` to confirm se
 | Magic Mouse / trackpad | 3-finger tap | Middle click (optional, off by default) |
 
 - **Dock quit:** middle-click a running app's Dock icon to quit; hold Option to force quit. Finder's own Dock icon is never quit.
-- **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (off by default).
+- **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).
 - **Magic Mouse edge fingers:** ignores fingers resting on the edge (on by default).
 - **Auto-hide menu bar icon:** hides 10 seconds after the panel closes; launch ClickKit again to reveal it.
 
