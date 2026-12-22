@@ -56,8 +56,10 @@ Then grant Accessibility permission as above and run `./verify.sh` to confirm se
 | Magic Mouse | 2 | Right click |
 | Magic Mouse / trackpad | 3 | Middle click |
 | Trackpad | 2 | Stays native (System Settings) |
-| Magic Mouse / trackpad | 3-finger tap | Middle click (optional, off by default) |
+| Trackpad | 3-finger tap | Middle click when macOS Tap to click is on, otherwise nothing |
+| Magic Mouse | 3-finger tap | Nothing; only clicking acts |
 
+- **Trackpad three-finger tap:** follows System Settings > Trackpad > Tap to click automatically, with no separate ClickKit toggle. It is trackpad-only; Magic Mouse taps are ignored.
 - **Dock quit:** middle-click a running app's Dock icon to quit; hold Option to force quit. Finder's own Dock icon is never quit.
 - **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).
 - **Magic Mouse edge and palm fingers:** ignores fingers resting on the edge or the rear palm-rest area (on by default).
@@ -69,7 +71,6 @@ ClickKit's menu bar panel has these toggles:
 
 - Two-finger right click (Magic Mouse)
 - Three-finger middle click
-- Three-finger tap = middle click
 - Ignore Magic Mouse edge and palm fingers
 - Middle-click Dock icon to quit
 - Hold Option to force quit
@@ -77,13 +78,15 @@ ClickKit's menu bar panel has these toggles:
 - Auto-hide menu bar icon
 - Launch at login
 
+Three-finger tap is not a ClickKit toggle: on a trackpad it mirrors macOS **Tap to click** and turns off automatically when Tap to click is off.
+
 ClickKit warns when a macOS setting conflicts with an enabled gesture: Three Finger Drag, Look up & data detectors, or Magic Mouse Secondary click. Fix it in System Settings or turn the matching ClickKit gesture off.
 
 ## Notes
 
 - Accessibility permission is required; only you can grant it in System Settings.
 - ClickKit has no Dock icon, no windows, no network access, and no telemetry.
-- It never changes Trackpad, Mouse, or Accessibility gesture settings.
+- It never changes Trackpad, Mouse, or Accessibility gesture settings; it only reads them (Tap to click and conflict checks).
 - Build manually with `./build.sh`; it signs with the first Apple Development identity in your keychain, or ad-hoc if none is installed. Ad-hoc rebuilds may require re-granting Accessibility.
 - Release packaging: `./make-dmg.sh` builds a universal `dist/ClickKit.dmg`. With a Developer ID Application identity and `NOTARY_PROFILE` set, it signs with hardened runtime, notarizes, and staples the DMG.
 - Debug logging: `CLICKKIT_DEBUG=1 /Applications/ClickKit.app/Contents/MacOS/ClickKit`.

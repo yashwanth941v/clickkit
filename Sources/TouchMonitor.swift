@@ -18,11 +18,12 @@ struct TouchState {
 /// Mouse and trackpad get different treatment:
 /// - Magic Mouse: the edge/palm-filtered finger count drives optional
 ///   two-finger right click, so resting fingers do not fake a second finger.
-///   Three-finger middle click and three-finger tap use the raw finger count
-///   so they work anywhere on the surface.
+///   Three-finger middle click uses the raw finger count so it works anywhere
+///   on the surface. Taps are never turned into middle clicks on a mouse.
 /// - Trackpad: fingers are counted natively (no edge filtering, no right-click
 ///   conversion; macOS System Settings own two-finger right click). ClickKit
-///   only adds middle click and Dock quitting.
+///   adds three-finger middle click and, when macOS "Tap to click" is enabled,
+///   three-finger tap as middle click, plus Dock quitting.
 ///
 /// The private framework delivers frame callbacks on background threads. The
 /// event tap reads the latest active device state on the main thread, so all
@@ -110,6 +111,7 @@ final class TouchMonitor: @unchecked Sendable {
     private var latestKind: TouchDeviceKind?
     private var latestRawCount: Int32 = 0
     private var latestActiveCount: Int32 = 0
+    private var trackpadTapToClickEnabled = false
     private var threeFingerTapHandler: (() -> Void)?
 
     private let debugLogging = ProcessInfo.processInfo.environment["CLICKKIT_DEBUG"] == "1"
@@ -159,8 +161,21 @@ final class TouchMonitor: @unchecked Sendable {
 
     // MARK: - Touch frames
 
-    private func shouldTrackTap(_ config: Config.Snapshot) -> Bool {
-        config.middleClickEnabled && config.threeFingerTapEnabled
+    /// Mirrors macOS's trackpad "Tap to click" preference. Three-finger tap
+    /// is only tracked on trackpads while this is enabled.
+    func setTrackpadTapToClickEnabled(_ enabled: Bool) {
+        lock.lock()
+        trackpadTapToClickEnabled = enabled
+        if !enabled {
+            for key in devices.keys {
+                devices[key]?.tap.reset()
+            }
+        }
+        lock.unlock()
+    }
+
+    private func shouldTrackTap(_ config: Config.Snapshot, kind: TouchDeviceKind) -> Bool {
+        kind == .trackpad && trackpadTapToClickEnabled && config.middleClickEnabled
     }
 
     private func isActivePosition(_ position: MTPoint, config: Config.Snapshot) -> Bool {
@@ -243,7 +258,7 @@ final class TouchMonitor: @unchecked Sendable {
         state.rawCount = numberOfTouches
         state.activeCount = activeCount
 
-        if shouldTrackTap(config) {
+        if shouldTrackTap(config, kind: state.kind) {
             let contacts = tapContacts(touches: touches, numberOfTouches: numberOfTouches)
             tapped = state.tap.update(contacts: contacts, time: timestamp)
         } else {

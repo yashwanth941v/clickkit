@@ -11,7 +11,6 @@ final class Config: @unchecked Sendable {
     struct Snapshot {
         var rightClickEnabled: Bool
         var middleClickEnabled: Bool
-        var threeFingerTapEnabled: Bool
         var edgeSafeAreaEnabled: Bool
         var autoHideMenuBarIcon: Bool
         var dockQuitEnabled: Bool
@@ -24,7 +23,6 @@ final class Config: @unchecked Sendable {
     private enum Keys {
         static let rightClickEnabled = "rightClickEnabled"
         static let middleClickEnabled = "middleClickEnabled"
-        static let threeFingerTapEnabled = "threeFingerTapEnabled"
         static let edgeSafeAreaEnabled = "edgeSafeAreaEnabled"
         static let autoHideMenuBarIcon = "autoHideMenuBarIcon"
         static let dockQuitEnabled = "dockQuitEnabled"
@@ -61,7 +59,6 @@ final class Config: @unchecked Sendable {
         state = Snapshot(
             rightClickEnabled: Self.storedBool(forKey: Keys.rightClickEnabled, default: true),
             middleClickEnabled: Self.storedBool(forKey: Keys.middleClickEnabled, default: true),
-            threeFingerTapEnabled: Self.storedBool(forKey: Keys.threeFingerTapEnabled, default: false),
             edgeSafeAreaEnabled: Self.storedBool(forKey: Keys.edgeSafeAreaEnabled, default: true),
             autoHideMenuBarIcon: Self.storedBool(forKey: Keys.autoHideMenuBarIcon, default: false),
             dockQuitEnabled: Self.storedBool(forKey: Keys.dockQuitEnabled, default: true),
@@ -100,16 +97,6 @@ final class Config: @unchecked Sendable {
             state.middleClickEnabled = newValue
             lock.unlock()
             defaults.set(newValue, forKey: Keys.middleClickEnabled)
-        }
-    }
-
-    var threeFingerTapEnabled: Bool {
-        get { snapshot().threeFingerTapEnabled }
-        set {
-            lock.lock()
-            state.threeFingerTapEnabled = newValue
-            lock.unlock()
-            defaults.set(newValue, forKey: Keys.threeFingerTapEnabled)
         }
     }
 

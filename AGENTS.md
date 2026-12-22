@@ -6,12 +6,12 @@ Instructions for AI agents asked to install ClickKit on a Mac from this repo.
 
 Install **ClickKit**, a tiny macOS menu bar utility that adds:
 
-- **Magic Mouse:** two-finger right click and three-finger middle click
+- **Magic Mouse:** two-finger right click and three-finger middle click; taps do nothing, only clicks act
 - **Trackpad:** three-finger middle click only (two-finger right click and edge behavior stay native in System Settings)
-- Optional three-finger tap for middle click (off by default)
-- Optional Magic Mouse edge and palm safe area so a finger resting on the edge or a palm resting at the rear does not turn a single-finger click into a right click (on by default, Magic Mouse only). Edge/palm filtering applies only to the two-finger right click; three-finger click and three-finger tap use the raw finger count so they work anywhere on the surface.
+- **Trackpad three-finger tap:** automatically middle-clicks when macOS System Settings > Trackpad > Tap to click is on; does nothing when it is off. There is no ClickKit toggle for it, and it never runs on a Magic Mouse.
+- Optional Magic Mouse edge and palm safe area so a finger resting on the edge or a palm resting at the rear does not turn a single-finger click into a right click (on by default, Magic Mouse only). Edge/palm filtering applies only to the two-finger right click; three-finger click uses the raw finger count so it works anywhere on the surface.
 - Optional auto-hide menu bar icon: hides the icon 10 seconds after the panel closes; launching ClickKit again brings it back while the app keeps running.
-- **Dock quit:** middle-click or three-finger tap a running app's Dock icon to quit it; hold Option to force quit (on by default).
+- **Dock quit:** middle-click a running app's Dock icon to quit it; hold Option to force quit (on by default). On a trackpad, a three-finger tap quits the Dock app too when Tap to click is on.
 - **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).
 
 ClickKit is a menu bar-only (`LSUIElement`) SwiftUI + AppKit app. Accessibility permission can only be granted by a human in System Settings; everything else is scriptable.
@@ -114,12 +114,12 @@ Never claim permission was granted until that field is `true`. Do not attempt to
 
 ## Conflicts (only if reported)
 
-ClickKit reads (never writes) three macOS preferences and reports conflicts in `status.json` under `"conflicts"` and in the app's **Conflicting settings** callout/alert:
+ClickKit reads (never writes) macOS preferences and reports conflicts in `status.json` under `"conflicts"` and in the app's **Conflicting settings** callout/alert:
 
 | Conflict id | macOS setting | What the user should do |
 | --- | --- | --- |
 | `threeFingerDrag` | Accessibility > Pointer Control > Trackpad Options… > Dragging style: Three Finger Drag | Turn it off / pick another dragging style in System Settings, or turn off **Three-finger middle click** in ClickKit |
-| `threeFingerTapLookUp` | Trackpad > More Gestures > Look up & data detectors: Tap with three fingers | Set it to **Tap with one finger** or **Off**, or turn off **Three-finger tap = middle click** in ClickKit |
+| `threeFingerTapLookUp` | Trackpad > More Gestures > Look up & data detectors: Tap with three fingers | Set it to **Tap with one finger** or **Off**, or turn off **Tap to click** in System Settings > Trackpad (this conflict only appears while Tap to click is on) |
 | `magicMouseSecondaryClick` | Mouse > Secondary click | Turn **Secondary click** off in System Settings, or turn off **Two-finger right click (Magic Mouse)** in ClickKit |
 
 Only the user can change these in System Settings. The app's alert has an **Open System Settings** button for them. Re-check status after they change settings. `./verify.sh` fails while any conflict remains.
@@ -128,14 +128,13 @@ Only the user can change these in System Settings. The app's alert has an **Open
 
 The user can toggle these in ClickKit's panel (defaults in parentheses):
 
-- **Mouse & Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Three-finger tap = middle click (off), Ignore Magic Mouse edge and palm fingers (on)
+- **Mouse & Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Ignore Magic Mouse edge and palm fingers (on). Trackpad three-finger tap is automatic and has no ClickKit toggle: it follows macOS System Settings > Trackpad > Tap to click (read, never written by ClickKit).
 - **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Middle-click Finder Dock icon to close all windows (on)
 - **Below the Dock section (no heading):** Auto-hide menu bar icon (off; hides the icon 10 s after closing the panel and launching ClickKit again reveals it while the engine keeps running), Launch at login (off unless already registered; a human click in the panel is the simplest way; do not silently add login items)
 
 For headless changes, preferences live under `com.yashwanth.clickkit`:
 
 ```sh
-defaults write com.yashwanth.clickkit threeFingerTapEnabled -bool true
 defaults write com.yashwanth.clickkit autoHideMenuBarIcon -bool true
 defaults write com.yashwanth.clickkit edgeSafeAreaEnabled -bool false
 defaults write com.yashwanth.clickkit dockQuitEnabled -bool true
@@ -172,9 +171,9 @@ cat "$STATUS"
 
 An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to try:
 
-- Magic Mouse: one-finger click = left click, two-finger click = right click, three-finger click = middle click.
-- Trackpad: two-finger click stays native; three-finger click = middle click; if Three-finger tap = middle click is on, three-finger tap = middle click.
-- Dock: open a disposable app, then middle-click its Dock icon; it quits. Hold Option while middle-clicking to force quit. Three-finger tap quits a Dock icon only when Three-finger tap = middle click is also on.
+- Magic Mouse: one-finger click = left click, two-finger click = right click, three-finger click = middle click. A three-finger tap does nothing.
+- Trackpad: two-finger click stays native; three-finger click = middle click. With System Settings > Trackpad > Tap to click on, three-finger tap = middle click; with Tap to click off, three-finger tap does nothing.
+- Dock: open a disposable app, then middle-click its Dock icon; it quits. Hold Option while middle-clicking to force quit. On a trackpad, three-finger tap quits a Dock icon too when Tap to click is on.
 - Finder: with a Finder window open, middle-click Finder's own Dock icon (only when Middle-click Finder Dock icon to close all windows is on, which is the default). All Finder windows close, Finder stays running with its Dock dot, and middle-clicking Finder's Dock icon never quits Finder. Middle-clicking inside a Finder window should behave as a normal middle click and must not close windows.
 - If Auto-hide menu bar icon is on: open the panel, close it, wait 10 s (icon hides), run `open -a ClickKit` or launch the app again (icon returns), and confirm gestures still work while hidden.
 
@@ -203,6 +202,8 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
   "version": "2.3.0"
 }
 ```
+
+`threeFingerTapEnabled` in the status file is derived, not a ClickKit preference: it is `true` when the system trackpad **Tap to click** preference is on. Trackpad three-finger tap also requires `middleClickEnabled` to actually act.
 
 ## Useful commands
 

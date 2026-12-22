@@ -31,14 +31,6 @@ final class ClickKitModel {
         }
     }
 
-    var threeFingerTapEnabled: Bool {
-        didSet {
-            guard threeFingerTapEnabled != oldValue else { return }
-            Config.shared.threeFingerTapEnabled = threeFingerTapEnabled
-            settingsChanged()
-        }
-    }
-
     var edgeSafeAreaEnabled: Bool {
         didSet {
             guard edgeSafeAreaEnabled != oldValue else { return }
@@ -97,11 +89,15 @@ final class ClickKitModel {
     private(set) var conflicts: [Conflict] = []
     private(set) var isIconVisible = true
     private(set) var launchAtLogin = false
+    /// Mirrors macOS's trackpad "Tap to click" preference; three-finger tap
+    /// to middle click is active on the trackpad only while this is on.
+    private(set) var threeFingerTapEnabled = false
 
     // MARK: - Private state
 
     private let engine = Engine()
     private var accessibilityMonitor: AccessibilityMonitor?
+    private var trackpadTapMonitor: TrackpadTapMonitor?
     private var hideTask: Task<Void, Never>?
     private var isPanelOpen = false
     private var started = false
@@ -110,7 +106,6 @@ final class ClickKitModel {
         let config = Config.shared.snapshot()
         rightClickEnabled = config.rightClickEnabled
         middleClickEnabled = config.middleClickEnabled
-        threeFingerTapEnabled = config.threeFingerTapEnabled
         edgeSafeAreaEnabled = config.edgeSafeAreaEnabled
         autoHideMenuBarIcon = config.autoHideMenuBarIcon
         dockQuitEnabled = config.dockQuitEnabled
@@ -173,6 +168,14 @@ final class ClickKitModel {
         accessibilityMonitor = monitor
         monitor.start()
 
+        let tapMonitor = TrackpadTapMonitor { [weak self] enabled in
+            Task { @MainActor in
+                self?.trackpadTapToClickChanged(enabled)
+            }
+        }
+        trackpadTapMonitor = tapMonitor
+        tapMonitor.start()
+
         if autoHideMenuBarIcon {
             scheduleAutoHide()
         }
@@ -195,6 +198,7 @@ final class ClickKitModel {
         } else {
             refreshConflicts()
         }
+        trackpadTapMonitor?.refresh()
         launchAtLogin = Self.launchAtLoginEnabled
     }
 
@@ -237,14 +241,26 @@ final class ClickKitModel {
         engine.setMiddleClickActionsEnabled(snapshot.dockQuitEnabled || snapshot.closeFinderWindowsOnMiddleClick)
     }
 
+    /// Called on the main thread when the system trackpad "Tap to click"
+    /// preference changes. Three-finger tap is trackpad-only and follows that
+    /// system switch, so Magic Mouse taps never become middle clicks.
+    private func trackpadTapToClickChanged(_ enabled: Bool) {
+        TouchMonitor.shared.setTrackpadTapToClickEnabled(enabled)
+        if threeFingerTapEnabled != enabled {
+            threeFingerTapEnabled = enabled
+        }
+        settingsChanged()
+        writeStatus()
+    }
+
     /// Called on the main thread when a three-finger tap finishes. The tap is
-    /// only tracked while both Three-finger middle click and Three-finger tap
-    /// are enabled, so turning Three-finger tap off makes taps do nothing
-    /// everywhere, Dock included. The synthetic middle click then flows through
-    /// DockQuitTap for Dock/Finder actions or passes through as a normal middle click.
+    /// only tracked on trackpads while the system "Tap to click" preference
+    /// and Three-finger middle click are both enabled. The synthetic middle
+    /// click then flows through DockQuitTap for Dock/Finder actions or passes
+    /// through as a normal middle click.
     private func handleThreeFingerTap() {
         let config = Config.shared.snapshot()
-        guard config.middleClickEnabled, config.threeFingerTapEnabled,
+        guard config.middleClickEnabled, threeFingerTapEnabled,
               let point = CGEvent(source: nil)?.location else { return }
         SyntheticClick.postMiddleClick(at: point)
     }
@@ -264,8 +280,15 @@ final class ClickKitModel {
         SystemPermissions.openAccessibilitySettings()
     }
 
+    private func currentConflictReport() -> ConflictReport {
+        ConflictDetector.currentReport(
+            config: Config.shared.snapshot(),
+            threeFingerTapEnabled: threeFingerTapEnabled
+        )
+    }
+
     private func refreshConflicts() {
-        let report = ConflictDetector.currentReport(config: Config.shared.snapshot())
+        let report = currentConflictReport()
         conflicts = report.conflicts
         if report.isEmpty {
             UserDefaults.standard.removeObject(forKey: Self.dismissedConflictsKey)
@@ -320,7 +343,7 @@ final class ClickKitModel {
 
     func showConflicts() {
         refreshConflicts()
-        let report = ConflictDetector.currentReport(config: Config.shared.snapshot())
+        let report = currentConflictReport()
         guard !report.isEmpty else { return }
         presentConflictAlert(report)
     }
@@ -328,7 +351,7 @@ final class ClickKitModel {
     private func promptForConflictsIfNeeded() {
         guard isAccessibilityGranted else { return }
 
-        let report = ConflictDetector.currentReport(config: Config.shared.snapshot())
+        let report = currentConflictReport()
         let defaults = UserDefaults.standard
         guard !report.isEmpty else {
             defaults.removeObject(forKey: Self.dismissedConflictsKey)

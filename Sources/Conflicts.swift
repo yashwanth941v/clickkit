@@ -23,7 +23,7 @@ enum Conflict: String, CaseIterable {
         case .threeFingerDrag:
             return "It conflicts with three-finger middle click. In System Settings, go to Accessibility > Pointer Control > Trackpad Options, choose a different dragging style, or turn off Three-finger middle click in ClickKit."
         case .threeFingerTapLookUp:
-            return "Look up & data detectors uses a three-finger tap, which conflicts with ClickKit's Three-finger tap. In System Settings > Trackpad > More Gestures, set Look up & data detectors to Tap with one finger or Off."
+            return "Look up & data detectors uses a three-finger tap, which conflicts with ClickKit's trackpad three-finger tap to middle click. In System Settings > Trackpad > More Gestures, set Look up & data detectors to Tap with one finger or Off, or turn off Tap to click."
         case .magicMouseSecondaryClick:
             return "The right side of the Magic Mouse right-clicks on its own. In System Settings > Mouse, turn off Secondary click so ClickKit can handle two-finger right click."
         }
@@ -63,10 +63,13 @@ enum ConflictDetector {
         "com.apple.driver.AppleBluetoothMultitouch.mouse",
     ]
 
-    static func currentReport(config: Config.Snapshot) -> ConflictReport {
+    static func currentReport(
+        config: Config.Snapshot,
+        threeFingerTapEnabled: Bool
+    ) -> ConflictReport {
         var conflicts: [Conflict] = []
 
-        let usesThreeFingerTap = config.middleClickEnabled && config.threeFingerTapEnabled
+        let usesThreeFingerTap = config.middleClickEnabled && threeFingerTapEnabled
 
         if config.middleClickEnabled,
            boolPreference("TrackpadThreeFingerDrag", domains: trackpadDomains) {
