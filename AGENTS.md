@@ -15,7 +15,7 @@ Install **ClickKit**, a tiny macOS menu bar utility that adds:
 - **Running in Background (macOS 27):** when an app's main process quits but its Dock icon stays as "Running in Background", middle-click that icon again to stop the remaining background activity and remove the icon (on by default; only active while "Middle-click Dock icon to quit" is on). The first middle-click quits the app; the second stops the background work.
 - **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).
 
-ClickKit is a menu bar-only (`LSUIElement`) SwiftUI + AppKit app. Accessibility permission can only be granted by a human in System Settings; everything else is scriptable. The Running in Background stop runs off the event-tap thread: it uses private LaunchServices `_LSKillApplication` calls (the same path as `lsappinfo kill`) and falls back to the Dock's own localized "Stop Running in Background" menu item.
+ClickKit is a menu bar-only (`LSUIElement`) SwiftUI + AppKit app. Accessibility permission can only be granted by a human in System Settings; everything else is scriptable. The Running in Background stop runs off the event-tap thread: it uses private LaunchServices calls to find the exited record and stop its subordinate/related coalition processes (the same coalition PIDs Dock's "Stop Running in Background" force-quit uses), and falls back to pressing the Dock's own localized "Stop Running in Background" menu item if the app is still alive afterward.
 
 ## Supported environment
 
@@ -202,7 +202,7 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
   "stopBackgroundAppOnDockMiddleClick": true,
   "threeFingerTapEnabled": false,
   "updatedAt": "2026-12-22T11:00:00Z",
-  "version": "2.3.8"
+  "version": "2.3.9"
 }
 ```
 

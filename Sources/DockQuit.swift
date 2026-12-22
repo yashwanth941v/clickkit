@@ -31,17 +31,22 @@ enum DockQuitPolicy {
 /// Stops a macOS 27 app that already quit its main process but is still kept
 /// in the Dock as "Running in Background". LaunchServices retains such an app
 /// until its coalition processes, child apps, or loaded jobs go away. The
-/// private LaunchServices calls below are the same ones `lsappinfo kill` uses;
-/// Dock's own "Stop Running in Background" menu item remains the fallback when
-/// they are unavailable.
+/// private LaunchServices calls below are the same ones `lsappinfo` and Dock's
+/// "Stop Running in Background" use. When an exited record is only a member of
+/// a coalition whose leader is another helper (for example an XPC service),
+/// `_LSKillApplication -coalition` cannot find the remaining processes, so the
+/// related coalition PIDs are terminated directly. Dock's own "Stop Running in
+/// Background" menu item remains the fallback when they still survive.
 private enum LaunchServicesBackground {
     private typealias CopyMatchingApplications = @convention(c) (UInt32, CFDictionary) -> Unmanaged<CFArray>?
     private typealias CopyApplicationInformation = @convention(c) (UInt32, CFTypeRef, CFArray?) -> Unmanaged<CFDictionary>?
+    private typealias CopyApplicationInformationItem = @convention(c) (UInt32, CFTypeRef, CFString) -> Unmanaged<CFTypeRef>?
     private typealias KillApplication = @convention(c) (UInt32, CFTypeRef, UInt32) -> Int32
 
     private struct Symbols {
         let copyMatchingApplications: CopyMatchingApplications
         let copyApplicationInformation: CopyApplicationInformation
+        let copyApplicationInformationItem: CopyApplicationInformationItem
         let killApplication: KillApplication
     }
 
@@ -53,12 +58,22 @@ private enum LaunchServicesBackground {
     /// app's coalition (16), like `lsappinfo kill -childapps -coalition`.
     private static let killOptions: UInt32 = 8 | 16
     private static let applicationNotFound: Int32 = -600
+    /// LaunchServices keys listing processes still attached to an exited app's
+    /// coalition(s). The first key is what Dock's force-quit path reads; it
+    /// also covers member records whose coalition leader is another helper.
+    private static let coalitionPIDKeys: [CFString] = [
+        "LSApplicationAllRelatedApplicationCoalitionPIDsArrayKey" as CFString,
+        "LSApplicationCoalitionPIDsKey" as CFString,
+        "LSApplicationCoalitionNonApplicationPIDsKey" as CFString,
+        "LSApplicationCoalitionNonForegroundApplicationPIDsKey" as CFString,
+    ]
     private static let debugLogging = ProcessInfo.processInfo.environment["CLICKKIT_DEBUG"] == "1"
 
     private static let symbols: Symbols? = {
         guard let bundle = CFBundleGetBundleWithIdentifier("com.apple.CoreServices" as CFString),
               let copyMatchingPtr = CFBundleGetFunctionPointerForName(bundle, "_LSCopyMatchingApplications" as CFString),
               let copyInfoPtr = CFBundleGetFunctionPointerForName(bundle, "_LSCopyApplicationInformation" as CFString),
+              let copyItemPtr = CFBundleGetFunctionPointerForName(bundle, "_LSCopyApplicationInformationItem" as CFString),
               let killPtr = CFBundleGetFunctionPointerForName(bundle, "_LSKillApplication" as CFString)
         else {
             if debugLogging { log("LaunchServices symbols unavailable") }
@@ -67,6 +82,7 @@ private enum LaunchServicesBackground {
         return Symbols(
             copyMatchingApplications: unsafeBitCast(copyMatchingPtr, to: CopyMatchingApplications.self),
             copyApplicationInformation: unsafeBitCast(copyInfoPtr, to: CopyApplicationInformation.self),
+            copyApplicationInformationItem: unsafeBitCast(copyItemPtr, to: CopyApplicationInformationItem.self),
             killApplication: unsafeBitCast(killPtr, to: KillApplication.self)
         )
     }()
@@ -98,17 +114,61 @@ private enum LaunchServicesBackground {
         return matches.sorted { $0.exited > $1.exited }.map(\.asn)
     }
 
-    static func stop(_ asns: [CFTypeRef]) -> Bool {
-        guard let symbols, !asns.isEmpty else { return false }
-        var stopped = false
-        for asn in asns {
-            let status = symbols.killApplication(session, asn, killOptions)
-            if debugLogging { log("LSKillApplication(\(asn), \(killOptions)) = \(status)") }
-            if status == 0 || status == applicationNotFound {
-                stopped = true
+    /// Process IDs still attached to this exited record's coalition(s).
+    private static func coalitionPIDs(for asn: CFTypeRef) -> [pid_t] {
+        guard let symbols else { return [] }
+        var pids: Set<pid_t> = []
+        for key in coalitionPIDKeys {
+            guard let value = symbols.copyApplicationInformationItem(session, asn, key)?.takeRetainedValue(),
+                  let numbers = value as? [NSNumber] else { continue }
+            for number in numbers {
+                let pid = number.int32Value
+                if pid > 1, pid != getpid() {
+                    pids.insert(pid)
+                }
             }
         }
-        return stopped
+        return Array(pids)
+    }
+
+    static func stop(_ asns: [CFTypeRef]) -> Bool {
+        guard let symbols, !asns.isEmpty else { return false }
+        var didWork = false
+        for asn in asns {
+            // Read the coalition PIDs before asking LaunchServices to kill, so
+            // they are still present even if the record is torn down quickly.
+            let pids = coalitionPIDs(for: asn)
+            let status = symbols.killApplication(session, asn, killOptions)
+            if debugLogging {
+                log("LSKillApplication(\(asn), \(killOptions)) = \(status); coalition pids \(pids)")
+            }
+            if status == 0 || status == applicationNotFound {
+                didWork = true
+            }
+            if !pids.isEmpty {
+                didWork = true
+                terminate(pids)
+            }
+        }
+        return didWork
+    }
+
+    /// Sends SIGTERM first so background helpers can clean up, then SIGKILLs
+    /// any that are still alive after a short grace period.
+    private static func terminate(_ pids: [pid_t]) {
+        for pid in pids {
+            kill(pid, SIGTERM)
+        }
+        for _ in 0..<6 {
+            if pids.allSatisfy({ kill($0, 0) != 0 }) {
+                return
+            }
+            usleep(50_000)
+        }
+        for pid in pids where kill(pid, 0) == 0 {
+            if debugLogging { log("force-killing coalition pid \(pid)") }
+            kill(pid, SIGKILL)
+        }
     }
 }
 
@@ -117,6 +177,7 @@ private enum LaunchServicesBackground {
 /// itself are skipped because they are not ordinary quittable apps.
 final class DockQuitter {
     private let systemWide = AXUIElementCreateSystemWide()
+    private let debugLogging = ProcessInfo.processInfo.environment["CLICKKIT_DEBUG"] == "1"
     private let backgroundStopQueue = DispatchQueue(
         label: "com.yashwanth.clickkit.background-stop",
         qos: .userInitiated
@@ -176,13 +237,24 @@ final class DockQuitter {
     /// remains as "Running in Background". Returns false when the point is not
     /// such a tile, so the middle click passes through untouched.
     func stopBackgroundApp(at point: CGPoint) -> Bool {
-        guard let tile = dockTile(at: point), tile.isApplicationRunning else { return false }
+        guard let tile = dockTile(at: point) else {
+            if debugLogging { log("background stop: no Dock tile at \(point)") }
+            return false
+        }
+        guard tile.isApplicationRunning else {
+            if debugLogging { log("background stop: tile \(tile.url.lastPathComponent) is not running") }
+            return false
+        }
         let target = tile.url.standardizedFileURL.resolvingSymlinksInPath()
         let hasLiveProcess = NSWorkspace.shared.runningApplications.contains {
             !$0.isTerminated &&
             $0.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == target
         }
-        guard !hasLiveProcess else { return false }
+        guard !hasLiveProcess else {
+            if debugLogging { log("background stop: \(target.lastPathComponent) still has a live process") }
+            return false
+        }
+        if debugLogging { log("background stop: checking exited records for \(target.lastPathComponent)") }
 
         // Look up and stop the exited record off the event-tap thread so the
         // middle click is swallowed immediately without delaying other input.
@@ -190,11 +262,26 @@ final class DockQuitter {
             guard let self else { return }
             let asns = LaunchServicesBackground.exitedApplicationASNs(for: tile.url)
             guard !asns.isEmpty else { return }
-            if LaunchServicesBackground.stop(asns) {
-                return
+            let attempted = LaunchServicesBackground.stop(asns)
+            if attempted {
+                // Give LaunchServices a moment to drop the exited record and
+                // let Dock remove the tile. If it is still there, fall through
+                // to Dock's own stop item, which has Dock's private entitlements.
+                for _ in 0..<12 {
+                    usleep(100_000)
+                    if LaunchServicesBackground.exitedApplicationASNs(for: tile.url).isEmpty {
+                        if self.debugLogging {
+                            log("background stop: cleared \(tile.url.lastPathComponent)")
+                        }
+                        return
+                    }
+                }
             }
-            // LaunchServices could not stop it; use the Dock's own localized
-            // "Stop Running in Background" menu item as a fallback.
+            if self.debugLogging {
+                log("background stop: LaunchServices left \(tile.url.lastPathComponent) running; trying Dock menu")
+            }
+            // Use the Dock's own localized "Stop Running in Background" menu
+            // item as a fallback.
             self.stopBackgroundAppViaDockMenu(tile: tile.element)
         }
         return true
@@ -244,15 +331,24 @@ final class DockQuitter {
         guard let dockPID else { return nil }
 
         var elementRef: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(systemWide, Float(point.x), Float(point.y), &elementRef) == .success,
-              let element = elementRef else { return nil }
+        let hitStatus = AXUIElementCopyElementAtPosition(
+            systemWide,
+            Float(point.x),
+            Float(point.y),
+            &elementRef
+        )
+        guard hitStatus == .success, let element = elementRef else {
+            if debugLogging { log("dock hit test at \(point) failed: \(hitStatus.rawValue)") }
+            return nil
+        }
 
         var current: AXUIElement? = element
         var steps = 0
         while let el = current, steps < 12 {
             steps += 1
             var pid: pid_t = 0
-            if AXUIElementGetPid(el, &pid) == .success, pid != dockPID {
+            let pidStatus = AXUIElementGetPid(el, &pid)
+            if pidStatus == .success, pid != dockPID {
                 return nil
             }
             if let subrole = stringAttribute(el, kAXSubroleAttribute as CFString),
