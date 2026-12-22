@@ -60,7 +60,7 @@ Then grant Accessibility permission as above and run `./verify.sh` to confirm se
 
 - **Dock quit:** middle-click a running app's Dock icon to quit; hold Option to force quit. Finder's own Dock icon is never quit.
 - **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).
-- **Magic Mouse edge fingers:** ignores fingers resting on the edge (on by default).
+- **Magic Mouse edge and palm fingers:** ignores fingers resting on the edge or the rear palm-rest area (on by default).
 - **Auto-hide menu bar icon:** hides 10 seconds after the panel closes; launch ClickKit again to reveal it.
 
 ## Settings
@@ -70,7 +70,7 @@ ClickKit's menu bar panel has these toggles:
 - Two-finger right click (Magic Mouse)
 - Three-finger middle click
 - Three-finger tap = middle click
-- Ignore Magic Mouse edge fingers
+- Ignore Magic Mouse edge and palm fingers
 - Middle-click Dock icon to quit
 - Hold Option to force quit
 - Middle-click Finder Dock icon to close all windows

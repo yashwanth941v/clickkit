@@ -9,7 +9,7 @@ Install **ClickKit**, a tiny macOS menu bar utility that adds:
 - **Magic Mouse:** two-finger right click and three-finger middle click
 - **Trackpad:** three-finger middle click only (two-finger right click and edge behavior stay native in System Settings)
 - Optional three-finger tap for middle click (off by default)
-- Optional Magic Mouse edge safe area so a finger resting on the edge does not turn a single-finger click into a right click (on by default, Magic Mouse only)
+- Optional Magic Mouse edge and palm safe area so a finger resting on the edge or a palm resting at the rear does not turn a single-finger click into a right click or count as an extra finger (on by default, Magic Mouse only)
 - Optional auto-hide menu bar icon: hides the icon 10 seconds after the panel closes; launching ClickKit again brings it back while the app keeps running.
 - **Dock quit:** middle-click or three-finger tap a running app's Dock icon to quit it; hold Option to force quit (on by default).
 - **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).
@@ -128,7 +128,7 @@ Only the user can change these in System Settings. The app's alert has an **Open
 
 The user can toggle these in ClickKit's panel (defaults in parentheses):
 
-- **Mouse & Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Three-finger tap = middle click (off), Ignore Magic Mouse edge fingers (on)
+- **Mouse & Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Three-finger tap = middle click (off), Ignore Magic Mouse edge and palm fingers (on)
 - **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Middle-click Finder Dock icon to close all windows (on)
 - **Below the Dock section (no heading):** Auto-hide menu bar icon (off; hides the icon 10 s after closing the panel and launching ClickKit again reveals it while the engine keeps running), Launch at login (off unless already registered; a human click in the panel is the simplest way; do not silently add login items)
 
@@ -143,7 +143,7 @@ defaults write com.yashwanth.clickkit dockForceQuitEnabled -bool true
 defaults write com.yashwanth.clickkit closeFinderWindowsOnMiddleClick -bool true
 ```
 
-The app reads toggle changes in the panel immediately; `edgeMargin` (default `0.05`, clamped `0...0.25`, Magic Mouse only) is read at launch. Quit and reopen ClickKit after editing defaults directly, for example `pkill -x ClickKit && open /Applications/ClickKit.app`.
+The app reads toggle changes in the panel immediately; `edgeMargin` (default `0.05`, clamped `0...0.25`, Magic Mouse only) and `palmMargin` (default `0.45`, clamped `0...0.6`, rear palm-rest band, Magic Mouse only) are read at launch. Quit and reopen ClickKit after editing defaults directly, for example `pkill -x ClickKit && open /Applications/ClickKit.app`.
 
 ## Verify
 

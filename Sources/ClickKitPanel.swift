@@ -130,7 +130,7 @@ struct ClickKitPanel: View {
             Toggle("Three-finger middle click", isOn: $model.middleClickEnabled)
             Toggle("Three-finger tap = middle click", isOn: $model.threeFingerTapEnabled)
                 .disabled(!model.middleClickEnabled)
-            Toggle("Ignore Magic Mouse edge fingers", isOn: $model.edgeSafeAreaEnabled)
+            Toggle("Ignore Magic Mouse edge and palm fingers", isOn: $model.edgeSafeAreaEnabled)
         }
         .toggleStyle(.checkbox)
         .font(.callout)

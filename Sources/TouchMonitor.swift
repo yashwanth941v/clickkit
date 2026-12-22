@@ -161,8 +161,16 @@ final class TouchMonitor: @unchecked Sendable {
         config.middleClickEnabled && config.threeFingerTapEnabled
     }
 
+    private func isActivePosition(_ position: MTPoint, config: Config.Snapshot) -> Bool {
+        let edge = config.edgeMargin
+        let upper = 1.0 - edge
+        return position.x >= edge && position.x <= upper
+            && position.y >= config.palmMargin && position.y <= upper
+    }
+
     /// Counts touches whose center lies inside the active area of the Magic
-    /// Mouse. Only called for mouse devices; trackpads always count natively.
+    /// Mouse: away from the side/front edges and above the palm-rest band at
+    /// the rear. Only called for mouse devices; trackpads count natively.
     private func countActiveFingers(
         touches: UnsafeRawPointer?,
         numberOfTouches: Int32,
@@ -171,14 +179,11 @@ final class TouchMonitor: @unchecked Sendable {
         guard numberOfTouches > 0 else { return 0 }
         guard config.edgeSafeAreaEnabled, let touches else { return numberOfTouches }
 
-        let margin = config.edgeMargin
-        let upper = 1.0 - margin
         let buffer = touches.assumingMemoryBound(to: MTTouch.self)
         var active: Int32 = 0
         for index in 0..<Int(numberOfTouches) {
             let position = buffer[index].normalizedVector.position
-            if position.x >= margin, position.x <= upper,
-               position.y >= margin, position.y <= upper {
+            if isActivePosition(position, config: config) {
                 active += 1
             }
         }
@@ -187,7 +192,9 @@ final class TouchMonitor: @unchecked Sendable {
 
     private func tapContacts(
         touches: UnsafeRawPointer?,
-        numberOfTouches: Int32
+        numberOfTouches: Int32,
+        kind: TouchDeviceKind,
+        config: Config.Snapshot
     ) -> [TapContact] {
         guard let touches, numberOfTouches > 0 else { return [] }
         let buffer = touches.assumingMemoryBound(to: MTTouch.self)
@@ -197,6 +204,10 @@ final class TouchMonitor: @unchecked Sendable {
             let touch = buffer[index]
             guard Self.touchingStages.contains(touch.stage) else { continue }
             let position = touch.normalizedVector.position
+            if kind == .mouse, config.edgeSafeAreaEnabled,
+               !isActivePosition(position, config: config) {
+                continue
+            }
             contacts.append(TapContact(id: touch.identifier, x: position.x, y: position.y))
         }
         return contacts
@@ -237,7 +248,12 @@ final class TouchMonitor: @unchecked Sendable {
         state.activeCount = activeCount
 
         if shouldTrackTap(config) {
-            let contacts = tapContacts(touches: touches, numberOfTouches: numberOfTouches)
+            let contacts = tapContacts(
+                touches: touches,
+                numberOfTouches: numberOfTouches,
+                kind: state.kind,
+                config: config
+            )
             tapped = state.tap.update(contacts: contacts, time: timestamp)
         } else {
             state.tap.reset()

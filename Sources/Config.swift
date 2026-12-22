@@ -18,6 +18,7 @@ final class Config: @unchecked Sendable {
         var dockForceQuitEnabled: Bool
         var closeFinderWindowsOnMiddleClick: Bool
         var edgeMargin: Float
+        var palmMargin: Float
     }
 
     private enum Keys {
@@ -30,12 +31,18 @@ final class Config: @unchecked Sendable {
         static let dockForceQuitEnabled = "dockForceQuitEnabled"
         static let closeFinderWindowsOnMiddleClick = "closeFinderWindowsOnMiddleClick"
         static let edgeMargin = "edgeMargin"
+        static let palmMargin = "palmMargin"
     }
 
     /// Default outer band (fraction of the Magic Mouse surface on each side)
     /// ignored when counting fingers, so a finger resting on the curved edge
     /// does not turn a single-finger click into a two-finger right click.
     static let defaultEdgeMargin: Float = 0.05
+
+    /// Default rear band (fraction of the Magic Mouse surface nearest the
+    /// wrist) ignored so a palm resting on the back of the mouse does not
+    /// register as an extra finger. Normalized y grows away from the wrist.
+    static let defaultPalmMargin: Float = 0.45
 
     private let defaults: UserDefaults
     private let lock = NSLock()
@@ -47,6 +54,9 @@ final class Config: @unchecked Sendable {
         let storedEdgeMargin = defaults.object(forKey: Keys.edgeMargin) != nil
             ? defaults.float(forKey: Keys.edgeMargin)
             : Self.defaultEdgeMargin
+        let storedPalmMargin = defaults.object(forKey: Keys.palmMargin) != nil
+            ? defaults.float(forKey: Keys.palmMargin)
+            : Self.defaultPalmMargin
 
         state = Snapshot(
             rightClickEnabled: Self.storedBool(forKey: Keys.rightClickEnabled, default: true),
@@ -57,7 +67,8 @@ final class Config: @unchecked Sendable {
             dockQuitEnabled: Self.storedBool(forKey: Keys.dockQuitEnabled, default: true),
             dockForceQuitEnabled: Self.storedBool(forKey: Keys.dockForceQuitEnabled, default: true),
             closeFinderWindowsOnMiddleClick: Self.storedBool(forKey: Keys.closeFinderWindowsOnMiddleClick, default: true),
-            edgeMargin: min(0.25, max(0.0, storedEdgeMargin))
+            edgeMargin: min(0.25, max(0.0, storedEdgeMargin)),
+            palmMargin: min(0.6, max(0.0, storedPalmMargin))
         )
     }
 
