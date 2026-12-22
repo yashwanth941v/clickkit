@@ -41,7 +41,7 @@ struct ClickKitPanel: View {
         HStack(spacing: 12) {
             Image(systemName: "cursorarrow")
                 .font(.system(size: 24))
-                .foregroundStyle(Color.white.opacity(model.iconDimmed ? 0.45 : 1.0))
+                .foregroundStyle(Color.primary.opacity(model.iconDimmed ? 0.45 : 1.0))
                 .symbolRenderingMode(.hierarchical)
                 .frame(width: 30)
 
