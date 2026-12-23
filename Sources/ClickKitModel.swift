@@ -145,19 +145,21 @@ final class ClickKitModel {
 
     var statusSubhead: String {
         if !isAccessibilityGranted {
-            return "Accessibility access needed"
+            return "Accessibility permission needed"
         }
         if bothGesturesOff {
             return "All gestures are off"
         }
-        var parts: [String] = []
-        if rightClickEnabled {
-            parts.append("Two-finger right click")
+        switch (rightClickEnabled, middleClickEnabled) {
+        case (true, true):
+            return "Right-click and middle-click are on"
+        case (true, false):
+            return "Right-click is on"
+        case (false, true):
+            return "Middle-click is on"
+        case (false, false):
+            return "All gestures are off"
         }
-        if middleClickEnabled {
-            parts.append(threeFingerTapEnabled ? "Three-finger click or tap" : "Three-finger middle click")
-        }
-        return parts.joined(separator: " · ")
     }
 
     var conflictSummary: String {
@@ -392,7 +394,7 @@ final class ClickKitModel {
             .map { "• \($0.title): \($0.detail)" }
             .joined(separator: "\n\n")
         alert.informativeText = """
-            These macOS settings overlap with ClickKit's gestures. Turn them off in System Settings to avoid unexpected clicks.
+            These macOS settings can cause unexpected clicks. Change them in System Settings, or turn off the matching ClickKit gesture.
 
             \(bullets)
             """
@@ -423,11 +425,11 @@ final class ClickKitModel {
         } catch {
             log("Launch at login change failed: \(error)")
             let alert = NSAlert()
-            alert.messageText = "Couldn't update launch at login"
+            alert.messageText = "Couldn't change Launch at login"
             alert.informativeText = """
                 \(error.localizedDescription)
 
-                Make sure ClickKit.app is in /Applications and try again.
+                Make sure ClickKit is in Applications and try again.
                 """
             alert.runModal()
         }

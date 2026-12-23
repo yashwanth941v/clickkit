@@ -129,8 +129,8 @@ Only the user can change these in System Settings. The app's alert has an **Open
 
 The user can toggle these in ClickKit's panel (defaults in parentheses):
 
-- **Mouse & Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Ignore Magic Mouse edge and palm fingers (on). Trackpad three-finger tap is automatic and has no ClickKit toggle: it follows macOS System Settings > Trackpad > Tap to click (read, never written by ClickKit).
-- **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Middle-click Finder Dock icon to close all windows (on)
+- **Magic Mouse and Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Ignore Magic Mouse edge and palm touches (on). Trackpad three-finger tap is automatic and has no ClickKit toggle: it follows macOS System Settings > Trackpad > Tap to click (read, never written by ClickKit).
+- **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Close all Finder windows from Dock icon (on)
 - **Below the Dock section (no heading):** Auto-hide menu bar icon (off; hides the icon 10 s after closing the panel and launching ClickKit again reveals it while the engine keeps running), Launch at login (off unless already registered; a human click in the panel is the simplest way; do not silently add login items)
 - **Panel footer:** installed version, **Check for Updates…** (manual only; no background update checks and no automatic network requests), and **Quit ClickKit**
 
@@ -176,7 +176,7 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
 - Magic Mouse: one-finger click = left click, two-finger click = right click, three-finger click = middle click. A three-finger tap does nothing.
 - Trackpad: two-finger click stays native; three-finger click = middle click. With System Settings > Trackpad > Tap to click on, three-finger tap = middle click; with Tap to click off, three-finger tap does nothing.
 - Dock: open a disposable app, then middle-click its Dock icon; it quits. Hold Option while middle-clicking to force quit. On a trackpad, three-finger tap quits a Dock icon too when Tap to click is on.
-- Finder: with a Finder window open, middle-click Finder's own Dock icon (only when Middle-click Finder Dock icon to close all windows is on, which is the default). All Finder windows close, Finder stays running with its Dock dot, and middle-clicking Finder's Dock icon never quits Finder. Middle-clicking inside a Finder window should behave as a normal middle click and must not close windows.
+- Finder: with a Finder window open, middle-click Finder's own Dock icon (only when Close all Finder windows from Dock icon is on, which is the default). All Finder windows close, Finder stays running with its Dock dot, and middle-clicking Finder's Dock icon never quits Finder. Middle-clicking inside a Finder window should behave as a normal middle click and must not close windows.
 - If Auto-hide menu bar icon is on: open the panel, close it, wait 10 s (icon hides), run `open -a ClickKit` or launch the app again (icon returns), and confirm gestures still work while hidden.
 
 ## Status file

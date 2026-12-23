@@ -72,9 +72,9 @@ struct ClickKitPanel: View {
                     .symbolRenderingMode(.hierarchical)
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Allow Accessibility access")
+                    Text("Allow Accessibility")
                         .font(.callout.weight(.medium))
-                    Text("ClickKit uses Accessibility access to rewrite clicks.")
+                    Text("ClickKit needs it to turn gestures into clicks.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -125,10 +125,10 @@ struct ClickKitPanel: View {
 
     private var gesturesSection: some View {
         VStack(alignment: .leading, spacing: 9) {
-            sectionTitle("Mouse & Trackpad")
+            sectionTitle("Magic Mouse and Trackpad")
             Toggle("Two-finger right click (Magic Mouse)", isOn: $model.rightClickEnabled)
             Toggle("Three-finger middle click", isOn: $model.middleClickEnabled)
-            Toggle("Ignore Magic Mouse edge and palm fingers", isOn: $model.edgeSafeAreaEnabled)
+            Toggle("Ignore Magic Mouse edge and palm touches", isOn: $model.edgeSafeAreaEnabled)
         }
         .toggleStyle(.checkbox)
         .font(.callout)
@@ -142,7 +142,7 @@ struct ClickKitPanel: View {
             Toggle("Middle-click Dock icon to quit", isOn: $model.dockQuitEnabled)
             Toggle("Hold Option to force quit", isOn: $model.dockForceQuitEnabled)
                 .disabled(!model.dockQuitEnabled)
-            Toggle("Middle-click Finder Dock icon to close all windows", isOn: $model.closeFinderWindowsOnMiddleClick)
+            Toggle("Close all Finder windows from Dock icon", isOn: $model.closeFinderWindowsOnMiddleClick)
         }
         .toggleStyle(.checkbox)
         .font(.callout)

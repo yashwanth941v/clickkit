@@ -26,28 +26,25 @@ enum UpdateError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .badResponse:
-            return "GitHub returned an unexpected response."
+            return "GitHub sent an unexpected response."
         case .httpStatus(429), .httpStatus(403):
-            return "GitHub's update service is temporarily unavailable. Try again later."
+            return "GitHub is busy right now. Try again later."
         case .httpStatus(let code):
-            return "GitHub returned HTTP \(code)."
+            return "GitHub returned an error (HTTP \(code))."
         case .invalidRelease(let reason):
-            return "The latest GitHub release is incomplete: \(reason)"
+            return "The latest release is incomplete: \(reason)"
         case .missingChecksum:
-            return "The latest release has no SHA-256 checksum."
+            return "The latest release is missing its checksum."
         case .checksumMismatch:
-            return "The downloaded update failed its checksum check and was not installed."
-        case .commandFailed(let tool, let status, let output):
-            let detail = output.trimmingCharacters(in: .whitespacesAndNewlines)
-            return detail.isEmpty
-                ? "\(tool) failed with exit code \(status)."
-                : "\(tool) failed: \(detail)"
+            return "Its checksum didn't match, so it wasn't installed."
+        case .commandFailed(_, let status, _):
+            return "It couldn't be completed (exit code \(status))."
         case .invalidBundle(let reason):
-            return "The downloaded app is not a valid ClickKit update: \(reason)"
+            return "It isn't a valid ClickKit app: \(reason)"
         case .signatureInvalid:
-            return "The downloaded app's code signature is invalid."
+            return "It isn't properly signed."
         case .signatureChanged:
-            return "The downloaded app is not signed by the same identity as this copy of ClickKit."
+            return "It's signed with a different certificate than this copy of ClickKit."
         }
     }
 }
@@ -86,14 +83,14 @@ enum UpdateService {
             throw UpdateError.badResponse
         }
         guard let tag = json["tag_name"] as? String, !tag.isEmpty else {
-            throw UpdateError.invalidRelease("missing tag_name")
+            throw UpdateError.invalidRelease("missing version tag")
         }
         let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
         guard !version.isEmpty else {
-            throw UpdateError.invalidRelease("empty version")
+            throw UpdateError.invalidRelease("missing version")
         }
         guard let pageString = json["html_url"] as? String, let pageURL = URL(string: pageString) else {
-            throw UpdateError.invalidRelease("missing release page")
+            throw UpdateError.invalidRelease("missing release link")
         }
 
         let assets = json["assets"] as? [[String: Any]] ?? []
@@ -184,16 +181,16 @@ enum UpdateService {
         let sourceApp = mount.appendingPathComponent("ClickKit.app")
         let sourceExecutable = sourceApp.appendingPathComponent("Contents/MacOS/ClickKit")
         guard fileManager.isExecutableFile(atPath: sourceExecutable.path) else {
-            throw UpdateError.invalidBundle("ClickKit.app is missing from the DMG")
+            throw UpdateError.invalidBundle("ClickKit.app is missing")
         }
         guard let sourceBundle = Bundle(url: sourceApp),
               sourceBundle.bundleIdentifier == Bundle.main.bundleIdentifier else {
-            throw UpdateError.invalidBundle("bundle identifier does not match")
+            throw UpdateError.invalidBundle("bundle ID doesn't match")
         }
         guard let sourceVersion = sourceBundle.object(
             forInfoDictionaryKey: "CFBundleShortVersionString"
         ) as? String, sourceVersion == release.version else {
-            throw UpdateError.invalidBundle("version does not match \(release.version)")
+            throw UpdateError.invalidBundle("version doesn't match \(release.version)")
         }
 
         // Require the update to be signed by the same identity as this copy,
@@ -231,7 +228,7 @@ enum UpdateService {
             try fileManager.moveItem(at: currentApp, to: backup)
         } catch {
             throw UpdateError.invalidBundle(
-                "couldn't replace ClickKit at \(currentApp.path): \(error.localizedDescription)"
+                "couldn't replace the old app: \(error.localizedDescription)"
             )
         }
         do {
@@ -239,7 +236,7 @@ enum UpdateService {
         } catch {
             try? fileManager.moveItem(at: backup, to: currentApp)
             throw UpdateError.invalidBundle(
-                "couldn't put the updated ClickKit in place: \(error.localizedDescription)"
+                "couldn't put the new app in place: \(error.localizedDescription)"
             )
         }
         try? fileManager.removeItem(at: backup)
@@ -341,6 +338,7 @@ enum UpdateService {
         guard process.terminationStatus == 0 else {
             let combined = String(decoding: outputData, as: UTF8.self)
                 + String(decoding: errorData, as: UTF8.self)
+            log("update command failed: \(tool) exit \(process.terminationStatus): \(combined)")
             throw UpdateError.commandFailed(tool, process.terminationStatus, combined)
         }
         return String(decoding: outputData, as: UTF8.self)
@@ -397,7 +395,7 @@ final class UpdateController {
                 log("update check failed: \(error.localizedDescription)")
                 self.presentAlert(
                     title: "Couldn't check for updates",
-                    message: "\(error.localizedDescription)\n\nYou can download the latest version from GitHub Releases.",
+                    message: "\(error.localizedDescription)\n\nYou can download the latest version from GitHub.",
                     openReleasesOnOpen: true
                 )
             }
@@ -413,7 +411,7 @@ final class UpdateController {
             let summary = notes.count > 1200 ? String(notes.prefix(1200)) + "…" : notes
             details += "\n\n\(summary)"
         }
-        details += "\n\nClickKit will download the update from GitHub, verify it, replace the app, and reopen. Your settings and Accessibility permission stay in place."
+        details += "\n\nClickKit will download it from GitHub, install it, and reopen. Your settings and permissions stay."
         alert.informativeText = details
         alert.addButton(withTitle: "Install Update")
         alert.addButton(withTitle: "Later")
@@ -462,7 +460,7 @@ final class UpdateController {
                 let alert = NSAlert()
                 alert.alertStyle = .warning
                 alert.messageText = "Couldn't install the update"
-                alert.informativeText = "\(error.localizedDescription)\n\nYou can update manually by downloading ClickKit.dmg from GitHub Releases."
+                alert.informativeText = "\(error.localizedDescription)\n\nDownload the latest ClickKit.dmg from GitHub Releases to update manually."
                 alert.addButton(withTitle: "Open GitHub Releases")
                 alert.addButton(withTitle: "OK")
                 NSApp.activate(ignoringOtherApps: true)

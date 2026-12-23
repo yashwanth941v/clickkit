@@ -72,7 +72,7 @@ You can also download the latest DMG and drag it over `/Applications/ClickKit.ap
 - **Trackpad three-finger tap:** follows System Settings > Trackpad > Tap to click automatically, with no separate ClickKit toggle. It is trackpad-only; Magic Mouse taps are ignored.
 - **Dock quit:** middle-click a running app's Dock icon to quit; hold Option to force quit. Finder's own Dock icon is never quit. Works with updater-based apps such as Discord, Slack, and VS Code whose Dock tile points at `/Applications` while the live app runs from a versioned folder.
 - **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).
-- **Magic Mouse edge and palm fingers:** ignores fingers resting on the edge or the rear palm-rest area (on by default).
+- **Magic Mouse edge and palm touches:** ignores fingers resting on the edge or the rear palm-rest area (on by default).
 - **Auto-hide menu bar icon:** hides 10 seconds after the panel closes; launch ClickKit again to reveal it.
 
 ## Settings
@@ -81,10 +81,10 @@ ClickKit's menu bar panel has these toggles:
 
 - Two-finger right click (Magic Mouse)
 - Three-finger middle click
-- Ignore Magic Mouse edge and palm fingers
+- Ignore Magic Mouse edge and palm touches
 - Middle-click Dock icon to quit
 - Hold Option to force quit
-- Middle-click Finder Dock icon to close all windows
+- Close all Finder windows from Dock icon
 - Auto-hide menu bar icon
 - Launch at login
 

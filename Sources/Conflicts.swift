@@ -12,7 +12,7 @@ enum Conflict: String, CaseIterable {
         case .threeFingerDrag:
             return "Three-finger drag is on"
         case .threeFingerTapLookUp:
-            return "Tap with three fingers is on"
+            return "Look up & data detectors is on"
         case .magicMouseSecondaryClick:
             return "Magic Mouse secondary click is on"
         }
@@ -21,11 +21,11 @@ enum Conflict: String, CaseIterable {
     var detail: String {
         switch self {
         case .threeFingerDrag:
-            return "It conflicts with three-finger middle click. In System Settings, go to Accessibility > Pointer Control > Trackpad Options, choose a different dragging style, or turn off Three-finger middle click in ClickKit."
+            return "Turn off Three-finger drag in System Settings > Accessibility > Pointer Control > Trackpad Options, or turn off Three-finger middle click in ClickKit."
         case .threeFingerTapLookUp:
-            return "Look up & data detectors uses a three-finger tap, which conflicts with ClickKit's trackpad three-finger tap to middle click. In System Settings > Trackpad > More Gestures, set Look up & data detectors to Tap with one finger or Off, or turn off Tap to click."
+            return "Set Look up & data detectors to Tap with one finger or Off in System Settings > Trackpad > More Gestures, or turn off Tap to click there."
         case .magicMouseSecondaryClick:
-            return "The right side of the Magic Mouse right-clicks on its own. In System Settings > Mouse, turn off Secondary click so ClickKit can handle two-finger right click."
+            return "Turn off Secondary click in System Settings > Mouse, or turn off Two-finger right click in ClickKit."
         }
     }
 
