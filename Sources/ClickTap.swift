@@ -149,27 +149,29 @@ final class ClickTap {
             let activeFingers = touchState.activeFingerCount
             let rawFingers = touchState.rawFingerCount
 
-            if touchState.kind == .mouse, activeFingers == 2, config.rightClickEnabled {
-                // Two-finger click -> right click (Magic Mouse only; trackpads
-                // keep macOS's native secondary-click behavior). The edge/palm
-                // filter applies here so a resting finger cannot fake a second
-                // finger. If macOS already delivered a right click, let it pass as is.
-                if type == .leftMouseDown {
-                    conversion = .right
-                    rewrite(event, as: .right, phase: .down)
-                    if debugLogging {
-                        log("converted left click -> right click")
-                    }
-                }
-            } else if rawFingers == 3, config.middleClickEnabled {
-                // Three-finger click -> middle click everywhere, using the raw
-                // count so edge/palm rejection cannot block it.
+            if rawFingers == 3, config.middleClickEnabled {
+                // Three-finger click -> middle click everywhere. Check the raw
+                // count first so edge/palm filtering can never turn a
+                // three-finger click into a right click.
                 conversion = .middle
                 touchMonitor.cancelThreeFingerTap()
                 rewrite(event, as: .middle, phase: .down)
                 if debugLogging {
                     let source = type == .leftMouseDown ? "left" : "right"
                     log("converted \(source) click -> middle click")
+                }
+            } else if touchState.kind == .mouse, activeFingers == 2, config.rightClickEnabled {
+                // Two-finger click -> right click (Magic Mouse only; trackpads
+                // keep macOS's native secondary-click behavior). The edge/palm
+                // filter applies only here, so a resting edge finger cannot
+                // fake a second finger and cause an accidental right click.
+                // If macOS already delivered a right click, let it pass as is.
+                if type == .leftMouseDown {
+                    conversion = .right
+                    rewrite(event, as: .right, phase: .down)
+                    if debugLogging {
+                        log("converted left click -> right click")
+                    }
                 }
             }
 
