@@ -128,11 +128,6 @@ struct ClickKitPanel: View {
             sectionTitle("Mouse & Trackpad")
             Toggle("Two-finger right click (Magic Mouse)", isOn: $model.rightClickEnabled)
             Toggle("Three-finger middle click", isOn: $model.middleClickEnabled)
-            Text("Trackpad three-finger tap = middle click follows macOS Tap to click.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 20)
             Toggle("Ignore Magic Mouse edge and palm fingers", isOn: $model.edgeSafeAreaEnabled)
         }
         .toggleStyle(.checkbox)
