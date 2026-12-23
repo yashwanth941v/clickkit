@@ -24,7 +24,14 @@ Tiny menu bar gestures for Magic Mouse and trackpad.
 
 Copy this prompt to your agent:
 
-> Install ClickKit from https://github.com/yashwanth941v/clickkit on this Mac by following `AGENTS.md`. Prefer the prebuilt DMG from the latest GitHub release; if you need to build from source and Xcode Command Line Tools are missing, ask me before installing them. Handle the setup, tell me when to grant Accessibility, and explain any Open Anyway prompt from macOS so I can approve it. Verify everything and walk me through the final smoke test.
+```text
+Install ClickKit from https://github.com/yashwanth941v/clickkit on this Mac by following AGENTS.md.
+Prefer the prebuilt DMG from the latest GitHub release; if you need to build from source and
+Xcode Command Line Tools are missing, ask me before installing them.
+Handle the setup, tell me when to grant Accessibility, and explain any Open Anyway prompt from
+macOS so I can approve it.
+Verify everything and walk me through the final smoke test.
+```
 
 ### Manual
 
