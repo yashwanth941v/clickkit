@@ -34,7 +34,7 @@ Copy this prompt to your agent:
    - **macOS 26/27:** Privacy & Security > System & App Protection Override
    - **macOS 14/15:** Privacy & Security > Accessibility
 
-ClickKit is not notarized yet. It is built from this public source repo, so macOS only warns that it cannot verify the developer. Move it to Applications first, open it, click Done, then click Open Anyway in System Settings > Privacy & Security.
+ClickKit is not notarized yet. It is built from this public source repo, so macOS only warns that it cannot verify the developer. Move it to Applications first, open it, click Done, then click Open Anyway in System Settings > Privacy & Security. Release builds are signed with the free, self-signed **ClickKit Code Signing** certificate so later updates keep their Accessibility permission.
 
 ### From source
 
@@ -47,6 +47,16 @@ cd clickkit
 ```
 
 Then grant Accessibility permission as above and run `./verify.sh` to confirm setup. `./uninstall.sh` removes the app, preferences, status file, login item, and Accessibility entry.
+
+## Updating
+
+ClickKit updates on demand and never checks in the background.
+
+1. Open the ClickKit menu bar panel and click **Check for Updates…** (the current version is shown next to it).
+2. If a newer release exists, choose **Install Update**. ClickKit downloads `ClickKit.dmg` from GitHub Releases, verifies its SHA-256 checksum and that it is signed by the same certificate as the installed copy, replaces the app, and reopens.
+3. Settings and Accessibility permission stay in place because every release is signed with the same certificate.
+
+You can also download the latest DMG and drag it over `/Applications/ClickKit.app`. **Check for Updates…** is the only time ClickKit contacts the network.
 
 ## Gestures
 
@@ -78,6 +88,8 @@ ClickKit's menu bar panel has these toggles:
 - Auto-hide menu bar icon
 - Launch at login
 
+The panel footer shows **Check for Updates…** and the installed version. Updates are manual only; nothing checks in the background.
+
 Three-finger tap is not a ClickKit toggle: on a trackpad it mirrors macOS **Tap to click** and turns off automatically when Tap to click is off.
 
 ClickKit warns when a macOS setting conflicts with an enabled gesture: Three Finger Drag, Look up & data detectors, or Magic Mouse Secondary click. Fix it in System Settings or turn the matching ClickKit gesture off.
@@ -85,10 +97,10 @@ ClickKit warns when a macOS setting conflicts with an enabled gesture: Three Fin
 ## Notes
 
 - Accessibility permission is required; only you can grant it in System Settings.
-- ClickKit has no Dock icon, no windows, no network access, and no telemetry.
+- ClickKit has no Dock icon, no windows, and no telemetry. It only contacts GitHub Releases when you click **Check for Updates…**; it never checks in the background.
 - It never changes Trackpad, Mouse, or Accessibility gesture settings; it only reads them (Tap to click and conflict checks).
-- Build manually with `./build.sh`; it signs with the first Apple Development identity in your keychain, or ad-hoc if none is installed. Ad-hoc rebuilds may require re-granting Accessibility.
-- Release packaging: `./make-dmg.sh` builds a universal `dist/ClickKit.dmg`. With a Developer ID Application identity and `NOTARY_PROFILE` set, it signs with hardened runtime, notarizes, and staples the DMG.
+- Build manually with `./build.sh`. It signs with a Developer ID Application identity if present, then the self-signed **ClickKit Code Signing** certificate, then an Apple Development identity, or ad-hoc if none is installed. A stable identity keeps Accessibility permission across rebuilds and updates; ad-hoc rebuilds require re-granting it.
+- Release packaging: `./make-dmg.sh` builds a universal `dist/ClickKit.dmg`. With a Developer ID Application identity and `NOTARY_PROFILE` set, it signs with hardened runtime, notarizes, and staples the DMG; otherwise it signs the app with **ClickKit Code Signing** (self-signed, not notarized). `./release.sh patch|minor|major` bumps the version, builds the DMG and its `.sha256`, commits, tags, pushes, and publishes the GitHub release.
 - Debug logging: `CLICKKIT_DEBUG=1 /Applications/ClickKit.app/Contents/MacOS/ClickKit`.
 
 ## Credits and license

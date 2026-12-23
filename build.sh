@@ -13,9 +13,26 @@ case "$HOST_ARCH" in
 	*) echo "error: unsupported architecture: $HOST_ARCH" >&2; exit 1 ;;
 esac
 
-# Signing with a stable identity keeps the Accessibility permission across
-# rebuilds. Fall back to ad-hoc signing if no development identity is present.
-SIGN_IDENTITY="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/ {print $2; exit}')}"
+# Prefer a stable signing identity so Accessibility permission survives
+# rebuilds/updates: Developer ID, then the free self-signed ClickKit Code
+# Signing certificate, then Apple Development, then ad-hoc.
+default_signing_identity() {
+	local identity
+	identity="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application/ {print $2; exit}')"
+	if [ -n "$identity" ]; then
+		echo "$identity"
+		return
+	fi
+	if security find-certificate -c "ClickKit Code Signing" >/dev/null 2>&1; then
+		echo "ClickKit Code Signing"
+		return
+	fi
+	identity="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/ {print $2; exit}')"
+	if [ -n "$identity" ]; then
+		echo "$identity"
+	fi
+}
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-$(default_signing_identity)}"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

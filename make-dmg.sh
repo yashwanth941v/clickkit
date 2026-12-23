@@ -12,10 +12,15 @@ APP="$ROOT/build/ClickKit.app"
 STAGE="$DIST/dmg-stage"
 
 DEVELOPER_ID="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application/ {print $2; exit}')}"
+SELF_SIGNED_ID=""
 if [ -n "$DEVELOPER_ID" ]; then
 	export CODESIGN_IDENTITY="$DEVELOPER_ID"
+elif security find-certificate -c "ClickKit Code Signing" >/dev/null 2>&1; then
+	SELF_SIGNED_ID="ClickKit Code Signing"
+	export CODESIGN_IDENTITY="$SELF_SIGNED_ID"
 else
-	echo "No Developer ID Application identity found; building ad-hoc (not notarized)." >&2
+	echo "No Developer ID Application or ClickKit Code Signing identity found; building ad-hoc (not notarized)." >&2
+	echo "Ad-hoc releases make users re-grant Accessibility after every update." >&2
 	export CODESIGN_IDENTITY="-"
 fi
 
@@ -49,7 +54,12 @@ if [ -n "$DEVELOPER_ID" ]; then
 		echo "warning: NOTARY_PROFILE is not set; DMG is signed but not notarized." >&2
 	fi
 else
-	echo "warning: no Developer ID Application identity; DMG is ad-hoc signed and not notarized." >&2
+	echo "warning: no Developer ID Application identity; DMG is self-signed and not notarized." >&2
+	if [ -n "$SELF_SIGNED_ID" ]; then
+		codesign --force --sign "$SELF_SIGNED_ID" --timestamp=none "$DMG" >/dev/null 2>&1 || true
+	else
+		echo "warning: no ClickKit Code Signing identity either; DMG app is ad-hoc (Accessibility must be re-granted after updates)." >&2
+	fi
 fi
 
 echo "Built: $DMG"

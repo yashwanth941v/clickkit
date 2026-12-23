@@ -172,13 +172,29 @@ struct ClickKitPanel: View {
     // MARK: - Footer
 
     private var footer: some View {
-        Button {
-            NSApplication.shared.terminate(nil)
-        } label: {
-            Text("Quit ClickKit")
-                .frame(maxWidth: .infinity)
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Button(model.updateButtonTitle) {
+                    model.checkForUpdates()
+                }
+                .buttonBorderShape(.capsule)
+                .disabled(model.isUpdating)
+
+                Spacer(minLength: 0)
+
+                Text("v\(model.appVersion)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Button {
+                NSApplication.shared.terminate(nil)
+            } label: {
+                Text("Quit ClickKit")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonBorderShape(.capsule)
         }
-        .buttonBorderShape(.capsule)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
     }

@@ -13,6 +13,7 @@ Install **ClickKit**, a tiny macOS menu bar utility that adds:
 - Optional auto-hide menu bar icon: hides the icon 10 seconds after the panel closes; launching ClickKit again brings it back while the app keeps running.
 - **Dock quit:** middle-click a running app's Dock icon to quit it; hold Option to force quit (on by default). On a trackpad, a three-finger tap quits the Dock app too when Tap to click is on.
 - **Finder windows:** middle-click Finder's Dock icon to close all Finder windows (on by default).
+- **Updates:** manual only. The panel footer shows the installed version and a **Check for Updates…** button; nothing checks for updates or contacts the network in the background. Installing an update downloads `ClickKit.dmg` from GitHub Releases, verifies its SHA-256 and signing identity, replaces the app, and reopens it while keeping settings and Accessibility permission.
 
 ClickKit is a menu bar-only (`LSUIElement`) SwiftUI + AppKit app. Accessibility permission can only be granted by a human in System Settings; everything else is scriptable.
 
@@ -53,7 +54,7 @@ rm -rf "$TMP"
 open "$APP"
 ```
 
-**Gatekeeper / Open Anyway:** ClickKit is currently ad-hoc signed and not notarized. macOS may warn that it cannot verify the developer. Do not strip quarantine, bypass Gatekeeper, or alter security settings on the user's behalf. Explain to the user that ClickKit is built from the public source in this repo under GPL-3.0 and published on GitHub Releases, so the warning only means Apple has not notarized this build yet. Ask them to allow it:
+**Gatekeeper / Open Anyway:** ClickKit is not notarized. Release builds are signed with the free, self-signed **ClickKit Code Signing** certificate (or Developer ID Application when available), so macOS may still warn that it cannot verify the developer. Do not strip quarantine, bypass Gatekeeper, or alter security settings on the user's behalf. Explain to the user that ClickKit is built from the public source in this repo under GPL-3.0 and published on GitHub Releases, so the warning only means Apple has not notarized this build yet. Ask them to allow it:
 
 1. Move ClickKit to Applications first (the steps above do that).
 2. Open ClickKit, click **Done** if macOS blocks it.
@@ -131,6 +132,7 @@ The user can toggle these in ClickKit's panel (defaults in parentheses):
 - **Mouse & Trackpad:** Two-finger right click (Magic Mouse), Three-finger middle click, Ignore Magic Mouse edge and palm fingers (on). Trackpad three-finger tap is automatic and has no ClickKit toggle: it follows macOS System Settings > Trackpad > Tap to click (read, never written by ClickKit).
 - **Dock:** Middle-click Dock icon to quit (on), Hold Option to force quit (on), Middle-click Finder Dock icon to close all windows (on)
 - **Below the Dock section (no heading):** Auto-hide menu bar icon (off; hides the icon 10 s after closing the panel and launching ClickKit again reveals it while the engine keeps running), Launch at login (off unless already registered; a human click in the panel is the simplest way; do not silently add login items)
+- **Panel footer:** installed version, **Check for Updates…** (manual only; no background update checks and no automatic network requests), and **Quit ClickKit**
 
 For headless changes, preferences live under `com.yashwanth.clickkit`:
 
@@ -209,6 +211,8 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
 
 - Rebuild and reinstall from source: `./install.sh --no-open-settings`
 - Verify from source: `./verify.sh`
+- Check for an app update: user clicks **Check for Updates…** in the panel (manual only; or download the latest DMG from GitHub Releases)
+- Publish a release (maintainer): `./release.sh patch|minor|major` (or `./release.sh X.Y.Z`); signs with Developer ID if present, otherwise the self-signed **ClickKit Code Signing** certificate, uploads `ClickKit.dmg` and `ClickKit.dmg.sha256`
 - Open the settings pane: `open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"`
 - Stop: `pkill -x ClickKit`
 - Start / reveal hidden icon: `open -a /Applications/ClickKit.app`
@@ -220,9 +224,10 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
 - `install.sh` - build + install + launch + open permission pane
 - `verify.sh` - automated checks and status report
 - `uninstall.sh` - remove app, preferences, status file, login item, TCC entry
-- `build.sh` - compile Swift sources, compile Icon Composer icon (or fallback `.icns`), sign
-- `make-dmg.sh` - build universal DMG; notarize when Developer ID + `NOTARY_PROFILE` are available
-- `Sources/` - SwiftUI menu bar app (`ClickKitApp`, `ClickKitPanel`, `ClickKitModel`), engine/taps/touch/config/conflict detection, and `DockQuit.swift` (Dock-tile middle-click quit / Finder Dock-tile close all)
+- `release.sh` - bump version + build/checksum DMG + commit/tag/push + publish GitHub release in one command
+- `build.sh` - compile Swift sources, compile Icon Composer icon (or fallback `.icns`), sign with Developer ID > ClickKit Code Signing > Apple Development > ad-hoc
+- `make-dmg.sh` - build universal DMG; Developer ID + `NOTARY_PROFILE` signs/notarizes when available, otherwise self-signed ClickKit Code Signing
+- `Sources/` - SwiftUI menu bar app (`ClickKitApp`, `ClickKitPanel`, `ClickKitModel`), engine/taps/touch/config/conflict detection, `DockQuit.swift` (Dock-tile middle-click quit / Finder Dock-tile close all), and `UpdateController.swift` (manual GitHub Releases update check and verified in-place installer)
 - `Resources/AppIcon.icon` - Icon Composer document (`cursorarrow` SF Symbol glass glyph on slate, nudged slightly right for optical alignment; white arrow in light, dark, and tinted appearances)
 - `Resources/AppIcon.icns` - checked-in fallback icon for Command Line Tools-only builds
 - `Resources/Info.plist` - bundle metadata
@@ -236,7 +241,16 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
 - `conflicting macOS settings are enabled`: guide the user through the conflict table above.
 - `status file missing`: the app is not running or was not launched from `/Applications/ClickKit.app`; run `open /Applications/ClickKit.app` and retry.
 - `code signature invalid`: reinstall with the DMG or `./install.sh`. If the user built locally with ad-hoc signing, re-grant Accessibility after rebuilds.
+- `Couldn't check for updates` / HTTP 403 or 429: GitHub's public Releases API is unavailable or rate-limited; tell the user to try again later or download the latest DMG from GitHub Releases. Do not retry in a loop.
+- `Couldn't install the update` / checksum or signature error: do not bypass verification. Have the user download the latest DMG manually from GitHub Releases and reinstall with the DMG steps.
+- Accessibility permission lost after an update: releases signed with ClickKit Code Signing keep the permission; manual rebuilds signed ad-hoc do not. Reinstall a release build (or sign with ClickKit Code Signing) and have the user re-grant once.
 - Icon hidden after enabling Auto-hide: run `open -a /Applications/ClickKit.app` to reveal it; the process stays running.
+
+## Release signing key (maintainer)
+
+- Release builds must be signed with a stable identity: Developer ID Application if available, otherwise the free self-signed **ClickKit Code Signing** certificate in the maintainer's login keychain (10-year validity, no Apple Developer Program fee). `release.sh` refuses to publish without one.
+- Never commit or export the private key. If the certificate is lost or rotated, users must re-grant Accessibility once after the first update signed by the new certificate.
+- `build.sh` local preference: Developer ID > ClickKit Code Signing > Apple Development > ad-hoc. Local builds signed with Apple Development or ad-hoc are for development only; public releases should be ClickKit Code Signing or Developer ID.
 
 ## Do not do
 
@@ -247,5 +261,7 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
 - Do not enable Launch at login behind the user's back.
 - Do not delete unrelated apps, preferences, or login items.
 - Do not claim the app is working until verification passes (status shows Accessibility granted and no conflicts) and the user confirms the physical gestures.
+- Do not add background or automatic update checks; updates are manual via **Check for Updates…** only.
+- Do not bypass update checksum or signing-identity verification, or publish ad-hoc releases (they break Accessibility permission across updates).
 - Do not remove or rewrite `LICENSE`, `CREDITS.md`, `AGENTS.md`, or the GPL-3.0 credits in `README.md`. ClickKit adapts GPL-3.0 code from MiddleClick and MiddleQuit; any public binary distribution must keep the corresponding source available under GPL-3.0 with those notices intact.
 - Use `sudo` only if the user explicitly approves and `/Applications` is not writable (prefer installing to `~/Applications` instead).

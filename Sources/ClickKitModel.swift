@@ -93,6 +93,25 @@ final class ClickKitModel {
     /// to middle click is active on the trackpad only while this is on.
     private(set) var threeFingerTapEnabled = false
 
+    /// Manual update checker shown in the panel footer.
+    let updates = UpdateController()
+
+    var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
+
+    var updateButtonTitle: String {
+        updates.buttonTitle
+    }
+
+    var isUpdating: Bool {
+        updates.isBusy
+    }
+
+    func checkForUpdates() {
+        updates.checkForUpdates()
+    }
+
     // MARK: - Private state
 
     private let engine = Engine()
