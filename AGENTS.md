@@ -187,7 +187,7 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
 {
   "accessibilityGranted": true,
   "autoHideMenuBarIcon": false,
-  "build": "17",
+  "build": "18",
   "bundleIdentifier": "com.yashwanth.clickkit",
   "closeFinderWindowsOnMiddleClick": true,
   "conflicts": [],
@@ -201,7 +201,7 @@ An agent cannot synthesize MultitouchSupport finger gestures. Ask the user to tr
   "rightClickEnabled": true,
   "threeFingerTapEnabled": false,
   "updatedAt": "2026-12-20T11:00:00Z",
-  "version": "2.4.1"
+  "version": "2.4.2"
 }
 ```
 
