@@ -82,10 +82,13 @@ esac
 NEW_BUILD="$((CURRENT_BUILD + 1))"
 TAG="v$NEW_VERSION"
 
-if [ "$NEW_VERSION" = "$CURRENT_VERSION" ]; then
-	echo "error: version $NEW_VERSION is already the current version." >&2
-	exit 1
-fi
+python3 - "$CURRENT_VERSION" "$NEW_VERSION" <<'PYTHON'
+import sys
+current, new = sys.argv[1:]
+parts = list(map(int, new.split(".")))
+if new != ".".join(map(str, parts)) or max(parts) > sys.maxsize or parts <= list(map(int, current.split("."))):
+    raise SystemExit(f"error: expected a canonical X.Y.Z newer than {current}, got {new}")
+PYTHON
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1; then
 	echo "error: tag $TAG already exists." >&2
 	exit 1
@@ -97,6 +100,10 @@ fi
 
 # Refuse to publish an ad-hoc build: it would make users re-grant Accessibility
 # on every future update.
+if [ -n "${CODESIGN_IDENTITY:-}" ]; then
+    echo "error: unset CODESIGN_IDENTITY so release signing uses a stable identity." >&2
+    exit 1
+fi
 if security find-identity -v -p codesigning 2>/dev/null | grep -q 'Developer ID Application'; then
 	SIGN_KIND="developer-id"
 elif security find-certificate -c "ClickKit Code Signing" >/dev/null 2>&1; then
@@ -127,6 +134,7 @@ PREV_TAG="$(git describe --tags --abbrev=0 2>/dev/null || true)"
 
 echo "==> Building universal DMG"
 ./make-dmg.sh
+./Tests/run.sh --signed
 
 DMG="$ROOT/dist/ClickKit.dmg"
 CHECKSUM_FILE="$ROOT/dist/ClickKit.dmg.sha256"

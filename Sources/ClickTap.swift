@@ -33,7 +33,7 @@ final class ClickTap {
 
     /// In-flight converted click. Only touched from the tap callback, which
     /// runs on the main run loop.
-    private var conversion: Conversion?
+    private var conversions: [CGMouseButton: Conversion] = [:]
 
     private(set) var isRunning = false
 
@@ -93,7 +93,7 @@ final class ClickTap {
 
         eventTap = tap
         runLoopSource = source
-        conversion = nil
+        conversions.removeAll()
         isRunning = true
 
         if debugLogging {
@@ -116,7 +116,7 @@ final class ClickTap {
 
         eventTap = nil
         runLoopSource = nil
-        conversion = nil
+        conversions.removeAll()
         isRunning = false
 
         if debugLogging {
@@ -128,7 +128,7 @@ final class ClickTap {
         // macOS disables a tap if it ever thinks the callback stalled. Revive
         // it immediately so the gestures do not silently stop working.
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            conversion = nil
+            conversions.removeAll()
             if let eventTap {
                 CGEvent.tapEnable(tap: eventTap, enable: true)
             }
@@ -141,9 +141,11 @@ final class ClickTap {
         let passThrough = Unmanaged.passUnretained(event)
         let config = Config.shared.snapshot()
 
+        // An overlapping click on the other button must not consume this release.
+        let sourceButton: CGMouseButton = (type == .leftMouseDown || type == .leftMouseDragged || type == .leftMouseUp) ? .left : .right
         switch type {
         case .leftMouseDown, .rightMouseDown:
-            conversion = nil
+            conversions[sourceButton] = nil
 
             let touchState = touchMonitor.currentTouchState()
             let activeFingers = touchState.activeFingerCount
@@ -153,7 +155,7 @@ final class ClickTap {
                 // Three-finger click -> middle click everywhere. Check the raw
                 // count first so edge/palm filtering can never turn a
                 // three-finger click into a right click.
-                conversion = .middle
+                conversions[sourceButton] = .middle
                 touchMonitor.cancelThreeFingerTap()
                 rewrite(event, as: .middle, phase: .down)
                 if debugLogging {
@@ -167,7 +169,7 @@ final class ClickTap {
                 // fake a second finger and cause an accidental right click.
                 // If macOS already delivered a right click, let it pass as is.
                 if type == .leftMouseDown {
-                    conversion = .right
+                    conversions[sourceButton] = .right
                     rewrite(event, as: .right, phase: .down)
                     if debugLogging {
                         log("converted left click -> right click")
@@ -176,13 +178,12 @@ final class ClickTap {
             }
 
         case .leftMouseDragged, .rightMouseDragged:
-            if let conversion {
+            if let conversion = conversions[sourceButton] {
                 rewrite(event, as: conversion, phase: .dragged)
             }
 
         case .leftMouseUp, .rightMouseUp:
-            if let conversion {
-                self.conversion = nil
+            if let conversion = conversions.removeValue(forKey: sourceButton) {
                 rewrite(event, as: conversion, phase: .up)
             }
 

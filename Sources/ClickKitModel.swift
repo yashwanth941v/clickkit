@@ -87,7 +87,9 @@ final class ClickKitModel {
 
     private(set) var isAccessibilityGranted = false
     private(set) var conflicts: [Conflict] = []
-    private(set) var isIconVisible = true
+    private(set) var isIconVisible = true {
+        didSet { if oldValue != isIconVisible { writeStatus() } }
+    }
     private(set) var launchAtLogin = false
     /// Mirrors macOS's trackpad "Tap to click" preference; three-finger tap
     /// to middle click is active on the trackpad only while this is on.
@@ -220,7 +222,11 @@ final class ClickKitModel {
             refreshConflicts()
         }
         trackpadTapMonitor?.refresh()
-        launchAtLogin = Self.launchAtLoginEnabled
+        let login = Self.launchAtLoginEnabled
+        if login != launchAtLogin {
+            launchAtLogin = login
+            writeStatus()
+        }
     }
 
     func panelClosed() {
@@ -281,7 +287,7 @@ final class ClickKitModel {
     /// through as a normal middle click.
     private func handleThreeFingerTap() {
         let config = Config.shared.snapshot()
-        guard config.middleClickEnabled, threeFingerTapEnabled,
+        guard isAccessibilityGranted, config.middleClickEnabled, threeFingerTapEnabled,
               let point = CGEvent(source: nil)?.location else { return }
         SyntheticClick.postMiddleClick(at: point)
     }

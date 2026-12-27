@@ -56,6 +56,11 @@ else
 fi
 APP_PATH="$APP_DIR/ClickKit.app"
 
+STAGE="$(mktemp -d "$APP_DIR/.ClickKit.install.XXXXXX")"
+trap 'if [ ! -e "$STAGE/previous.app" ]; then rm -rf "$STAGE"; fi' EXIT
+ditto "$ROOT/build/ClickKit.app" "$STAGE/ClickKit.app"
+codesign --verify --deep --strict "$STAGE/ClickKit.app"
+
 echo "==> Stopping any running ClickKit"
 pkill -x ClickKit >/dev/null 2>&1 || true
 for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -68,9 +73,16 @@ if pgrep -x ClickKit >/dev/null 2>&1; then
 fi
 
 echo "==> Installing to $APP_PATH"
-rm -rf "$APP_PATH"
-ditto "$ROOT/build/ClickKit.app" "$APP_PATH"
-xattr -dr com.apple.quarantine "$APP_PATH" >/dev/null 2>&1 || true
+if [ -e "$APP_PATH" ]; then
+    mv "$APP_PATH" "$STAGE/previous.app"
+fi
+if ! mv "$STAGE/ClickKit.app" "$APP_PATH"; then
+    if [ -e "$STAGE/previous.app" ]; then
+        mv "$STAGE/previous.app" "$APP_PATH" || echo "Previous app preserved in $STAGE" >&2
+    fi
+    exit 1
+fi
+rm -rf "$STAGE/previous.app"
 
 echo "==> Launching ClickKit"
 open "$APP_PATH"

@@ -41,7 +41,7 @@ Verify everything and walk me through the final smoke test.
    - **macOS 26/27:** Privacy & Security > System & App Protection Override
    - **macOS 14/15:** Privacy & Security > Accessibility
 
-ClickKit is not notarized yet. It is built from this public source repo, so macOS only warns that it cannot verify the developer. Move it to Applications first, open it, click Done, then click Open Anyway in System Settings > Privacy & Security. Release builds are signed with the free, self-signed **ClickKit Code Signing** certificate so later updates keep their Accessibility permission.
+ClickKit uses a self-signed **ClickKit Code Signing** certificate and is not notarized by Apple. macOS may block the first launch. If you trust the source and downloaded the app from this repository, move it to Applications, try opening it, then look for **Open Anyway** in System Settings > Privacy & Security. Only grant Accessibility if you trust ClickKit to handle clicks and control apps.
 
 ### From source
 
@@ -60,8 +60,8 @@ Then grant Accessibility permission as above and run `./verify.sh` to confirm se
 ClickKit updates on demand and never checks in the background.
 
 1. Open the ClickKit menu bar panel and click **Check for Updates…** (the current version is shown next to it).
-2. If a newer release exists, choose **Install Update**. ClickKit downloads `ClickKit.dmg` from GitHub Releases, verifies its SHA-256 checksum and that it is signed by the same certificate as the installed copy, replaces the app, and reopens.
-3. Settings and Accessibility permission stay in place because every release is signed with the same certificate.
+2. If a newer release exists, choose **Install Update**. ClickKit downloads `ClickKit.dmg` from GitHub Releases, checks its SHA-256 checksum and signing certificate before mounting it, then verifies the app inside before replacing and reopening ClickKit.
+3. Your settings are kept. macOS may ask you to approve Accessibility again. If verification fails, keep your current copy and report the error. Local builds signed with another identity need a manual update.
 
 You can also download the latest DMG and drag it over `/Applications/ClickKit.app`. **Check for Updates…** is the only time ClickKit contacts the network.
 
@@ -106,9 +106,13 @@ ClickKit warns when a macOS setting conflicts with an enabled gesture: Three Fin
 - Accessibility permission is required; only you can grant it in System Settings.
 - ClickKit has no Dock icon, no windows, and no telemetry. It only contacts GitHub Releases when you click **Check for Updates…**; it never checks in the background.
 - It never changes Trackpad, Mouse, or Accessibility gesture settings; it only reads them (Tap to click and conflict checks).
-- Build manually with `./build.sh`. It signs with a Developer ID Application identity if present, then the self-signed **ClickKit Code Signing** certificate, then an Apple Development identity, or ad-hoc if none is installed. A stable identity keeps Accessibility permission across rebuilds and updates; ad-hoc rebuilds require re-granting it.
+- Build manually with `./build.sh`. It signs with a Developer ID Application identity if present, then the self-signed **ClickKit Code Signing** certificate, then an Apple Development identity, or ad-hoc if none is installed. Use the same signing identity for updates to reduce permission prompts.
 - Release packaging: `./make-dmg.sh` builds a universal `dist/ClickKit.dmg`. With a Developer ID Application identity and `NOTARY_PROFILE` set, it signs with hardened runtime, notarizes, and staples the DMG; otherwise it signs the app with **ClickKit Code Signing** (self-signed, not notarized). `./release.sh patch|minor|major` bumps the version, builds the DMG and its `.sha256`, commits, tags, pushes, and publishes the GitHub release.
 - Debug logging: `CLICKKIT_DEBUG=1 /Applications/ClickKit.app/Contents/MacOS/ClickKit`.
+
+## Testing
+
+Run `./Tests/run.sh` for offline regression tests. After building a signed DMG, run `./Tests/run.sh --signed` to check signature handling too. Run `./verify.sh` separately to check the installed app. Before a release, test actual gestures and a downloaded update on a second Mac.
 
 ## Credits and license
 

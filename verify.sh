@@ -85,7 +85,7 @@ if [ -f "$STATUS" ]; then
 	if ! command -v python3 >/dev/null 2>&1; then
 		bad "python3 not found; cannot parse status.json (install Xcode Command Line Tools)"
 	else
-		python3 - "$STATUS" <<'PY'
+		python3 - "$STATUS" "${VERSION:-}" "$(pgrep -x ClickKit || true)" <<'PY'
 import json
 import sys
 
@@ -101,6 +101,10 @@ def emit(prefix, message):
     print(f"{prefix}: {message}")
 
 failed = False
+
+if data.get("version") != sys.argv[2] or str(data.get("pid")) not in sys.argv[3].split():
+    emit("FAIL", "Status does not match the installed version and running process. Reopen ClickKit and retry.")
+    raise SystemExit(1)
 
 if data.get("accessibilityGranted") is True:
     emit("ok", "Accessibility permission granted")

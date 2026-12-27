@@ -18,11 +18,11 @@ enum DockQuitAction {
 enum DockQuitPolicy {
     static func action(for flags: CGEventFlags, config: Config.Snapshot) -> DockQuitAction? {
         guard config.dockQuitEnabled else { return nil }
-        if flags.contains(.maskAlternate) {
-            return config.dockForceQuitEnabled ? .forceQuit : nil
-        }
         if flags.contains(.maskCommand) || flags.contains(.maskControl) || flags.contains(.maskShift) {
             return nil
+        }
+        if flags.contains(.maskAlternate) {
+            return config.dockForceQuitEnabled ? .forceQuit : nil
         }
         return .quit
     }
@@ -76,7 +76,7 @@ final class DockQuitter {
         while let el = current, steps < 12 {
             steps += 1
             var pid: pid_t = 0
-            if AXUIElementGetPid(el, &pid) == .success, pid != dockPID {
+            guard AXUIElementGetPid(el, &pid) == .success, pid == dockPID else {
                 return nil
             }
             if let subrole = stringAttribute(el, kAXSubroleAttribute as CFString),
@@ -92,9 +92,7 @@ final class DockQuitter {
         guard let app = NSRunningApplication(processIdentifier: pid),
               app.bundleIdentifier != FinderWindowController.bundleIdentifier else { return }
         if force {
-            if !app.forceTerminate() {
-                kill(pid, SIGKILL)
-            }
+            app.forceTerminate()
         } else {
             app.terminate()
         }
@@ -303,12 +301,12 @@ final class DockQuitTap {
 
         switch type {
         case .otherMouseDown:
-            swallowNextUp = false
             let button = event.getIntegerValueField(.mouseEventButtonNumber)
             guard button == Int64(CGMouseButton.center.rawValue) else {
                 return Unmanaged.passUnretained(event)
             }
 
+            swallowNextUp = false
             let config = Config.shared.snapshot()
             let point = event.location
             if debugLogging {
@@ -353,7 +351,7 @@ final class DockQuitTap {
             return nil
 
         case .otherMouseUp:
-            if swallowNextUp {
+            if swallowNextUp, event.getIntegerValueField(.mouseEventButtonNumber) == Int64(CGMouseButton.center.rawValue) {
                 swallowNextUp = false
                 return nil
             }

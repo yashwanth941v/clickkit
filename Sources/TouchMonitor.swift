@@ -40,7 +40,7 @@ struct TouchState {
 final class TouchMonitor: @unchecked Sendable {
     static let shared = TouchMonitor()
 
-    private struct TapContact {
+    struct TapContact {
         var id: Int32
         var x: Float
         var y: Float
@@ -48,7 +48,7 @@ final class TouchMonitor: @unchecked Sendable {
 
     /// Per-contact tap state: tracks each finger's origin id so finger reordering
     /// or a swipe cancels the tap, and requires exactly three contacts at peak.
-    private struct ThreeFingerTapState {
+    struct ThreeFingerTapState {
         static let maxDuration: Double = 0.35
         static let maxTravel: Float = 0.06
 
@@ -72,7 +72,7 @@ final class TouchMonitor: @unchecked Sendable {
             guard !contacts.isEmpty else {
                 defer { reset() }
                 guard let start = startTime else { return false }
-                return !cancelled && peakCount == 3 && time - start <= Self.maxDuration
+                return !cancelled && peakCount == 3 && (0...Self.maxDuration).contains(time - start)
             }
 
             if startTime == nil {
@@ -81,6 +81,7 @@ final class TouchMonitor: @unchecked Sendable {
             if contacts.count > peakCount {
                 peakCount = contacts.count
             }
+            guard !cancelled else { return false }
             for contact in contacts {
                 if let index = origins.firstIndex(where: { $0.id == contact.id }) {
                     let dx = contact.x - origins[index].x
@@ -89,6 +90,11 @@ final class TouchMonitor: @unchecked Sendable {
                         cancelled = true
                     }
                 } else {
+                    // A replacement finger can keep the peak at three during a swipe.
+                    guard origins.count < 3 else {
+                        cancelled = true
+                        return false
+                    }
                     origins.append(contact)
                 }
             }

@@ -18,7 +18,7 @@ enum UpdateError: LocalizedError {
     case invalidRelease(String)
     case missingChecksum
     case checksumMismatch
-    case commandFailed(String, Int32, String)
+    case commandFailed(String, Int32)
     case invalidBundle(String)
     case signatureInvalid
     case signatureChanged
@@ -37,8 +37,8 @@ enum UpdateError: LocalizedError {
             return "The latest release is missing its checksum."
         case .checksumMismatch:
             return "Its checksum didn't match, so it wasn't installed."
-        case .commandFailed(_, let status, _):
-            return "It couldn't be completed (exit code \(status))."
+        case .commandFailed(let tool, let status):
+            return "\((tool as NSString).lastPathComponent) failed (exit code \(status))."
         case .invalidBundle(let reason):
             return "It isn't a valid ClickKit app: \(reason)"
         case .signatureInvalid:
@@ -79,6 +79,10 @@ enum UpdateService {
         let (data, response) = try await makeSession().data(for: request)
         try validate(response)
 
+        return try parseRelease(data)
+    }
+
+    static func parseRelease(_ data: Data) throws -> UpdateRelease {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw UpdateError.badResponse
         }
@@ -86,17 +90,24 @@ enum UpdateService {
             throw UpdateError.invalidRelease("missing version tag")
         }
         let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
-        guard !version.isEmpty else {
-            throw UpdateError.invalidRelease("missing version")
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts.allSatisfy({ part in
+            guard let value = Int(part), value >= 0 else { return false }
+            return String(value) == part
+        }), json["draft"] as? Bool != true, json["prerelease"] as? Bool != true else {
+            throw UpdateError.invalidRelease("expected a stable X.Y.Z version")
         }
-        guard let pageString = json["html_url"] as? String, let pageURL = URL(string: pageString) else {
-            throw UpdateError.invalidRelease("missing release link")
+        let base = "https://github.com/yashwanth941v/clickkit/releases"
+        guard let pageURL = URL(string: "\(base)/tag/\(tag)"),
+              json["html_url"] as? String == pageURL.absoluteString else {
+            throw UpdateError.invalidRelease("unexpected release link")
         }
 
         let assets = json["assets"] as? [[String: Any]] ?? []
         func assetURL(_ name: String) -> URL? {
             guard let asset = assets.first(where: { $0["name"] as? String == name }),
-                  let string = asset["browser_download_url"] as? String else { return nil }
+                  let string = asset["browser_download_url"] as? String,
+                  string == "\(base)/download/\(tag)/\(name)" else { return nil }
             return URL(string: string)
         }
         guard let dmgURL = assetURL("ClickKit.dmg") else {
@@ -139,6 +150,10 @@ enum UpdateService {
 
     /// Downloads, verifies, and swaps in the update. Returns the app URL to open.
     static func install(_ release: UpdateRelease) async throws -> URL {
+        guard isVersion(release.version, newerThan: currentVersion) else {
+            throw UpdateError.invalidRelease("expected a newer version")
+        }
+        let currentApp = Bundle.main.bundleURL
         let fileManager = FileManager.default
         let work = fileManager.temporaryDirectory
             .appendingPathComponent("ClickKitUpdate-\(UUID().uuidString)", isDirectory: true)
@@ -163,13 +178,18 @@ enum UpdateService {
         let actualChecksum = digest.map { String(format: "%02x", $0) }.joined()
         guard actualChecksum == expectedChecksum else { throw UpdateError.checksumMismatch }
 
+        // Both download assets come from the same account. Authenticate
+        // the image independently before asking macOS to mount it.
+        let signer = try signingCertificate(of: currentApp)
+        try verifySignature(of: dmgURL, signer: signer)
+
         // Mount the DMG read-only.
         let mount = work.appendingPathComponent("mount", isDirectory: true)
         try fileManager.createDirectory(at: mount, withIntermediateDirectories: true)
         var mounted = false
         defer {
             if mounted {
-                _ = try? run("/usr/bin/hdiutil", ["detach", mount.path, "-quiet"])
+                try? run("/usr/bin/hdiutil", ["detach", mount.path, "-quiet"])
             }
         }
         try run("/usr/bin/hdiutil", [
@@ -193,53 +213,23 @@ enum UpdateService {
             throw UpdateError.invalidBundle("version doesn't match \(release.version)")
         }
 
-        // Require the update to be signed by the same identity as this copy,
-        // so a tampered GitHub release cannot replace ClickKit with other code.
-        let currentApp = Bundle.main.bundleURL
-        let currentRequirement = try designatedRequirement(of: currentApp)
-        let newRequirement = try designatedRequirement(of: sourceApp)
-        guard !currentRequirement.isEmpty, currentRequirement == newRequirement else {
-            throw UpdateError.signatureChanged
-        }
-        try verifySignature(of: sourceApp)
+        let requirement = try designatedRequirement(of: currentApp)
+        try verifySignature(of: sourceApp, signer: signer, requirement: requirement)
 
         // Stage next to the installed app so the swap stays on one volume.
         let destinationDirectory = currentApp.deletingLastPathComponent()
-        let staging = destinationDirectory
-            .appendingPathComponent(".ClickKit.app.update-\(UUID().uuidString)")
-        defer { try? fileManager.removeItem(at: staging) }
+        let stageDirectory = destinationDirectory
+            .appendingPathComponent(".ClickKit.update-\(UUID().uuidString)", isDirectory: true)
+        try fileManager.createDirectory(at: stageDirectory, withIntermediateDirectories: false,
+                                        attributes: [.posixPermissions: 0o700])
+        defer { try? fileManager.removeItem(at: stageDirectory) }
+        let staging = stageDirectory.appendingPathComponent("ClickKit.app")
         try run("/usr/bin/ditto", [sourceApp.path, staging.path])
-        _ = try? run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", staging.path])
-
-        let stagedRequirement = try designatedRequirement(of: staging)
-        guard stagedRequirement == currentRequirement else {
-            throw UpdateError.signatureChanged
-        }
-        try verifySignature(of: staging)
-
-        _ = try? run("/usr/bin/hdiutil", ["detach", mount.path, "-quiet"])
+        try verifySignature(of: staging, signer: signer, requirement: requirement)
+        try run("/usr/bin/hdiutil", ["detach", mount.path, "-quiet"])
         mounted = false
 
-        // Swap the bundle. The old process keeps running from the unlinked
-        // copy until we relaunch the new one.
-        let backup = destinationDirectory
-            .appendingPathComponent(".ClickKit.app.old-\(UUID().uuidString)")
-        do {
-            try fileManager.moveItem(at: currentApp, to: backup)
-        } catch {
-            throw UpdateError.invalidBundle(
-                "couldn't replace the old app: \(error.localizedDescription)"
-            )
-        }
-        do {
-            try fileManager.moveItem(at: staging, to: currentApp)
-        } catch {
-            try? fileManager.moveItem(at: backup, to: currentApp)
-            throw UpdateError.invalidBundle(
-                "couldn't put the new app in place: \(error.localizedDescription)"
-            )
-        }
-        try? fileManager.removeItem(at: backup)
+        try swap(currentApp, staging)
         return currentApp
     }
 
@@ -278,7 +268,7 @@ enum UpdateService {
         }
     }
 
-    private static func parseChecksum(_ text: String) throws -> String {
+    static func parseChecksum(_ text: String) throws -> String {
         let token = text.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? ""
         let lowered = token.lowercased()
         guard lowered.count == 64, lowered.allSatisfy(\.isHexDigit) else {
@@ -287,61 +277,60 @@ enum UpdateService {
         return lowered
     }
 
-    private static func designatedRequirement(of appURL: URL) throws -> String {
-        var staticCode: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(appURL as CFURL, SecCSFlags(), &staticCode) == errSecSuccess,
-              let staticCode else {
-            throw UpdateError.signatureInvalid
+    // Both paths stay populated even if the process is interrupted.
+    static func swap(_ current: URL, _ staged: URL) throws {
+        guard renamex_np(current.path, staged.path, UInt32(RENAME_SWAP)) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
+    }
+
+    private static func staticCode(at url: URL) throws -> SecStaticCode {
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(url as CFURL, SecCSFlags(), &code) == errSecSuccess,
+              let code else { throw UpdateError.signatureInvalid }
+        return code
+    }
+
+    static func designatedRequirement(of url: URL) throws -> SecRequirement {
+        let code = try staticCode(at: url)
         var requirement: SecRequirement?
-        guard SecCodeCopyDesignatedRequirement(staticCode, SecCSFlags(), &requirement) == errSecSuccess,
-              let requirement else {
-            throw UpdateError.signatureInvalid
-        }
-        var string: CFString?
-        guard SecRequirementCopyString(requirement, SecCSFlags(), &string) == errSecSuccess,
-              let string else {
-            throw UpdateError.signatureInvalid
-        }
-        return string as String
+        guard SecCodeCopyDesignatedRequirement(code, SecCSFlags(), &requirement) == errSecSuccess,
+              let requirement else { throw UpdateError.signatureInvalid }
+        return requirement
     }
 
-    private static func verifySignature(of appURL: URL) throws {
-        var staticCode: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(appURL as CFURL, SecCSFlags(), &staticCode) == errSecSuccess,
-              let staticCode else {
-            throw UpdateError.signatureInvalid
-        }
-        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode)
-        guard SecStaticCodeCheckValidity(staticCode, flags, nil) == errSecSuccess else {
-            throw UpdateError.signatureInvalid
-        }
+    static func signingCertificate(of url: URL) throws -> Data {
+        let code = try staticCode(at: url)
+        var info: CFDictionary?
+        let flags = SecCSFlags(rawValue: kSecCSSigningInformation)
+        guard SecCodeCopySigningInformation(code, flags, &info) == errSecSuccess,
+              let metadata = info as? [String: Any],
+              let chain = metadata[kSecCodeInfoCertificates as String] as? [SecCertificate],
+              let leaf = chain.first else { throw UpdateError.signatureInvalid }
+        return SecCertificateCopyData(leaf) as Data
     }
 
-    @discardableResult
-    private static func run(_ tool: String, _ arguments: [String]) throws -> String {
+    static func verifySignature(of url: URL, signer: Data, requirement: SecRequirement? = nil) throws {
+        let code = try staticCode(at: url)
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
+        guard SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess else {
+            throw UpdateError.signatureInvalid
+        }
+        guard try signingCertificate(of: url) == signer else { throw UpdateError.signatureChanged }
+    }
+
+    private static func run(_ tool: String, _ arguments: [String]) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = arguments
-        let outputPipe = Pipe()
-        let errorPipe = Pipe()
-        process.standardOutput = outputPipe
-        process.standardError = errorPipe
-        do {
-            try process.run()
-        } catch {
-            throw UpdateError.commandFailed(tool, -1, error.localizedDescription)
-        }
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
         process.waitUntilExit()
-        let outputData = outputPipe.fileHandleForReading.readDataToEndOfFile()
-        let errorData = errorPipe.fileHandleForReading.readDataToEndOfFile()
         guard process.terminationStatus == 0 else {
-            let combined = String(decoding: outputData, as: UTF8.self)
-                + String(decoding: errorData, as: UTF8.self)
-            log("update command failed: \(tool) exit \(process.terminationStatus): \(combined)")
-            throw UpdateError.commandFailed(tool, process.terminationStatus, combined)
+            throw UpdateError.commandFailed(tool, process.terminationStatus)
         }
-        return String(decoding: outputData, as: UTF8.self)
     }
 }
 
@@ -411,7 +400,7 @@ final class UpdateController {
             let summary = notes.count > 1200 ? String(notes.prefix(1200)) + "…" : notes
             details += "\n\n\(summary)"
         }
-        details += "\n\nClickKit will download it from GitHub, install it, and reopen. Your settings and permissions stay."
+        details += "\n\nClickKit will download it from GitHub, install it, and reopen. Your settings are kept. macOS may ask you to approve ClickKit again."
         alert.informativeText = details
         alert.addButton(withTitle: "Install Update")
         alert.addButton(withTitle: "Later")
@@ -457,6 +446,15 @@ final class UpdateController {
                 guard let self else { return }
                 self.phase = .idle
                 log("update install failed: \(error.localizedDescription)")
+                if let failure = error as? UpdateError {
+                    switch failure {
+                    case .signatureChanged, .signatureInvalid, .checksumMismatch, .missingChecksum, .invalidBundle:
+                        self.presentAlert(title: "Update verification failed",
+                                          message: failure.localizedDescription + " Keep your current copy and check again later.")
+                        return
+                    default: break
+                    }
+                }
                 let alert = NSAlert()
                 alert.alertStyle = .warning
                 alert.messageText = "Couldn't install the update"
